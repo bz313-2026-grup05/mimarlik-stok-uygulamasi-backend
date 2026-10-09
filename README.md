@@ -1,1 +1,0 @@
-# mimarlik-stok-uygulamasi-backend
