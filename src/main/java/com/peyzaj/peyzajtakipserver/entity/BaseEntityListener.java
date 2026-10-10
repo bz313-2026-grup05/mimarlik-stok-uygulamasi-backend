@@ -1,11 +1,8 @@
 package com.peyzaj.peyzajtakipserver.entity;
 
-import jakarta.persistence.Entity;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.PreUpdate;
-import jakarta.persistence.Table;
-import lombok.Getter;
-import lombok.Setter;
+
 import org.springframework.stereotype.Component;
 
 @Component
