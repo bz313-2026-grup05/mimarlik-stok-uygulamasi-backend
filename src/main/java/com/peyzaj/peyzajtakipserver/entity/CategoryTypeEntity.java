@@ -17,7 +17,7 @@ import lombok.Setter;
 public class CategoryTypeEntity extends BaseEntity {
 
     @Column(name = "name", nullable = false, length = 150)
-    private String name;
+    private String Name;
 
     @Column(name = "description", length = 1000)
     private String description;
