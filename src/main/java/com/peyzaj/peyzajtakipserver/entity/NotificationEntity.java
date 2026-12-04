@@ -45,6 +45,6 @@ public class NotificationEntity extends BaseEntity {
 
 
     @Column(name = "product_type_id")
-    private Long productTypeId;
+    private Long productId;
     //Stok %10 altına düştüğünde bildirim gitmesi sonra oluşturulacak.
 }

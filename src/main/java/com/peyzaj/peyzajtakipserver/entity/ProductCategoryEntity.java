@@ -8,16 +8,20 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
+/**
+ * Ürün kategorisi (ör. Bitki, Taş, Sulama Malzemesi).
+ * Uygulama içinden yeni kategori eklenebilir; ürünler (ProductEntity) bir kategoriye bağlanır.
+ */
 @NoArgsConstructor
 @AllArgsConstructor
 @Getter
 @Setter
 @Entity
-@Table(name = "categoryTypes")
-public class CategoryTypeEntity extends BaseEntity {
+@Table(name = "category_types")
+public class ProductCategoryEntity extends BaseEntity {
 
     @Column(name = "name", nullable = false, length = 150)
-    private String Name;
+    private String name;
 
     @Column(name = "description", length = 1000)
     private String description;

@@ -29,7 +29,7 @@ public class StockMovementEntity extends BaseEntity{
 
     @ManyToOne( fetch= FetchType.LAZY, optional = false)
     @JoinColumn(name = "product_type_id", nullable = false)
-    private ProductTypeEntity productType;
+    private ProductEntity product;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "movement_type", nullable = false, length = 20)
