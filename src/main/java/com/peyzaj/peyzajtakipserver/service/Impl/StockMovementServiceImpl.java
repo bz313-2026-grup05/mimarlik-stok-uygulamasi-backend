@@ -2,7 +2,7 @@ package com.peyzaj.peyzajtakipserver.service.Impl;
 
 import com.peyzaj.peyzajtakipserver.Dtos.StockMovementDto;
 import com.peyzaj.peyzajtakipserver.converter.StockMovementConverter;
-import com.peyzaj.peyzajtakipserver.entity.ProductTypeEntity;
+import com.peyzaj.peyzajtakipserver.entity.ProductEntity;
 import com.peyzaj.peyzajtakipserver.entity.StockMovementEntity;
 import com.peyzaj.peyzajtakipserver.enums.StockMovementType;
 import com.peyzaj.peyzajtakipserver.repository.ProductTypeRepository;
@@ -35,7 +35,7 @@ public class StockMovementServiceImpl implements StockMovementService {
     @Transactional
     public StockMovementDto create(StockMovementDto dto) {
         validate(dto);
-        ProductTypeEntity productType = findActiveProductType(dto.getProductTypeId());
+        ProductEntity productType = findActiveProductType(dto.getProductTypeId());
 
         // Yeni hareket sonrası stok eksiye düşmemeli (OUT için)
         checkStockNotNegative(productType,
@@ -64,7 +64,7 @@ public class StockMovementServiceImpl implements StockMovementService {
     public List<StockMovementDto> getAllByProductTypeId(Long productTypeId) {
         findProductType(productTypeId);
         return stockMovementConverter.toDtoList(
-                stockMovementRepository.findAllByProductType_IdAndIsDeletedFalseOrderByMovementDateDesc(productTypeId));
+                stockMovementRepository.findAllByProduct_IdAndIsDeletedFalseOrderByMovementDateDesc(productTypeId));
     }
 
     @Override
@@ -88,11 +88,11 @@ public class StockMovementServiceImpl implements StockMovementService {
         validate(dto);
         StockMovementEntity entity = findStockMovement(id);
 
-        ProductTypeEntity oldProductType = entity.getProductType();
+        ProductEntity oldProductType = entity.getProduct();
         BigDecimal oldSigned = signedQuantity(entity.getMovementType(), entity.getQuantity());
         BigDecimal newSigned = signedQuantity(dto.getMovementType(), dto.getQuantity());
 
-        ProductTypeEntity newProductType;
+        ProductEntity newProductType;
         if (Objects.equals(oldProductType.getId(), dto.getProductTypeId())) {
             // Ürün değişmiyor: eski hareketin etkisini çıkar, yenisini ekle
             newProductType = oldProductType;
@@ -119,8 +119,8 @@ public class StockMovementServiceImpl implements StockMovementService {
         StockMovementEntity entity = findStockMovement(id);
 
         // Örn. bir IN hareketi silinince stok eksiye düşmemeli
-        checkStockNotNegative(entity.getProductType(),
-                currentStock(entity.getProductType().getId())
+        checkStockNotNegative(entity.getProduct(),
+                currentStock(entity.getProduct().getId())
                         .subtract(signedQuantity(entity.getMovementType(), entity.getQuantity())));
 
         // Soft delete: transaction sonunda otomatik güncellenir
@@ -138,7 +138,7 @@ public class StockMovementServiceImpl implements StockMovementService {
                         HttpStatus.NOT_FOUND, "Stok hareketi bulunamadı. id: " + id));
     }
 
-    private ProductTypeEntity findProductType(Long productTypeId) {
+    private ProductEntity findProductType(Long productTypeId) {
         if (productTypeId == null) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Ürün tipi (productTypeId) zorunludur.");
         }
@@ -148,8 +148,8 @@ public class StockMovementServiceImpl implements StockMovementService {
     }
 
     // Yeni hareket eklenecek ürün tipi aktif olmalı
-    private ProductTypeEntity findActiveProductType(Long productTypeId) {
-        ProductTypeEntity productType = findProductType(productTypeId);
+    private ProductEntity findActiveProductType(Long productTypeId) {
+        ProductEntity productType = findProductType(productTypeId);
         if (!Boolean.TRUE.equals(productType.getIsActive())) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                     "Pasif ürün tipine stok hareketi eklenemez. id: " + productTypeId);
@@ -166,7 +166,7 @@ public class StockMovementServiceImpl implements StockMovementService {
         return type == StockMovementType.OUT ? quantity.negate() : quantity;
     }
 
-    private void checkStockNotNegative(ProductTypeEntity productType, BigDecimal stockAfter) {
+    private void checkStockNotNegative(ProductEntity productType, BigDecimal stockAfter) {
         if (stockAfter.compareTo(BigDecimal.ZERO) < 0) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                     "Yetersiz stok. Ürün: " + productType.getName()

@@ -1,7 +1,7 @@
 package com.peyzaj.peyzajtakipserver.converter;
 
 import com.peyzaj.peyzajtakipserver.Dtos.StockMovementDto;
-import com.peyzaj.peyzajtakipserver.entity.ProductTypeEntity;
+import com.peyzaj.peyzajtakipserver.entity.ProductEntity;
 import com.peyzaj.peyzajtakipserver.entity.StockMovementEntity;
 import org.springframework.stereotype.Component;
 
@@ -20,7 +20,7 @@ public class StockMovementConverter {
             return null;
         }
 
-        ProductTypeEntity productType = entity.getProductType();
+        ProductEntity productType = entity.getProduct();
 
         return StockMovementDto.builder()
                 .id(entity.getId())
@@ -42,7 +42,7 @@ public class StockMovementConverter {
     }
 
     // Yeni kayıt için: DTO + bulunmuş ProductTypeEntity -> yeni Entity
-    public StockMovementEntity toEntity(StockMovementDto dto, ProductTypeEntity productType) {
+    public StockMovementEntity toEntity(StockMovementDto dto, ProductEntity productType) {
         StockMovementEntity entity = new StockMovementEntity();
         updateEntity(entity, dto, productType);
         return entity;
@@ -51,8 +51,8 @@ public class StockMovementConverter {
     // Güncelleme için: mevcut Entity'nin alanlarını DTO'dan gelen değerlerle değiştirir.
     // id ve BaseEntity alanlarına (insert/update bilgileri, isDeleted) dokunmaz.
     // movementDate gönderilmemişse mevcut tarih korunur (yeni kayıtta varsayılanı service atar).
-    public void updateEntity(StockMovementEntity entity, StockMovementDto dto, ProductTypeEntity productType) {
-        entity.setProductType(productType);
+    public void updateEntity(StockMovementEntity entity, StockMovementDto dto, ProductEntity productType) {
+        entity.setProduct(productType);
         entity.setMovementType(dto.getMovementType());
         entity.setQuantity(dto.getQuantity());
         entity.setUnitPrice(dto.getUnitPrice());
