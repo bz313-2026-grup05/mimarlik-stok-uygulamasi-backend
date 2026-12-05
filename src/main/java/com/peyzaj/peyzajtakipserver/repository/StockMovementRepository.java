@@ -16,20 +16,20 @@ import java.util.Optional;
 public interface StockMovementRepository extends JpaRepository<StockMovementEntity, Long> {
 
     // Silinmemiş (isDeleted = false) tek bir hareketi getirir
-    @EntityGraph(attributePaths = "productType")
+    @EntityGraph(attributePaths = "product")
     Optional<StockMovementEntity> findByIdAndIsDeletedFalse(Long id);
 
     // Silinmemiş tüm hareketler, en yeni hareket en üstte.
     // @EntityGraph: productType aynı sorguda (JOIN) çekilir, her kayıt için ayrı sorgu (N+1) atılmaz.
-    @EntityGraph(attributePaths = "productType")
+    @EntityGraph(attributePaths = "product")
     List<StockMovementEntity> findAllByIsDeletedFalseOrderByMovementDateDesc();
 
     // Belirli bir ürün tipine ait silinmemiş hareketler, en yeni hareket en üstte
-    @EntityGraph(attributePaths = "productType")
-    List<StockMovementEntity> findAllByProductType_IdAndIsDeletedFalseOrderByMovementDateDesc(Long productTypeId);
+    @EntityGraph(attributePaths = "product")
+    List<StockMovementEntity> findAllByProduct_IdAndIsDeletedFalseOrderByMovementDateDesc(Long productTypeId);
 
     // Belirli bir hareket tipine (IN, OUT, ...) göre silinmemiş hareketler
-    @EntityGraph(attributePaths = "productType")
+    @EntityGraph(attributePaths = "product")
     List<StockMovementEntity> findAllByMovementTypeAndIsDeletedFalseOrderByMovementDateDesc(StockMovementType movementType);
 
     // Bir ürün tipinin mevcut stok miktarı: OUT hareketleri düşer, diğerleri (IN, RETURN, ADJUSTMENT) ekler.
@@ -37,7 +37,7 @@ public interface StockMovementRepository extends JpaRepository<StockMovementEnti
     @Query("""
             SELECT COALESCE(SUM(CASE WHEN m.movementType = :outType THEN -m.quantity ELSE m.quantity END), 0)
             FROM StockMovementEntity m
-            WHERE m.productType.id = :productTypeId
+            WHERE m.product.id = :productTypeId
               AND m.isDeleted = false
             """)
     BigDecimal calculateCurrentStock(@Param("productTypeId") Long productTypeId,
