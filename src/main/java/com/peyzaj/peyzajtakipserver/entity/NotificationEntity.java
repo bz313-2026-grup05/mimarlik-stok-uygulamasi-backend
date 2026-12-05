@@ -46,5 +46,8 @@ public class NotificationEntity extends BaseEntity {
 
     @Column(name = "product_type_id")
     private Long productId;
-    //Stok %10 altına düştüğünde bildirim gitmesi sonra oluşturulacak.
+
+    // Bakım/proje bildirimleri (MAINTENANCE_TIME) için ilgili proje kaydı
+    @Column(name = "project_id")
+    private Long projectId;
 }
