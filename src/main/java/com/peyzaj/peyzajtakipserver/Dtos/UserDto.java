@@ -1,16 +1,5 @@
 package com.peyzaj.peyzajtakipserver.Dtos;
 
-import com.peyzaj.peyzajtakipserver.enums.Role;
-import lombok.Getter;
-import lombok.NoArgsConstructor;
-import lombok.Setter;
-
-@Getter
-@Setter
-@NoArgsConstructor
 public class UserDto {
-    private Long id;
-    private String email;
-    private String password;
-    private Role role;
+    // Diğer classlarla olan bağlantı için class oluşturuldu. Nu class sonra ilgili kişi tarafından doldurulacak
 }
