@@ -2,45 +2,49 @@ package com.peyzaj.peyzajtakipserver.entity;
 
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.PreUpdate;
-
-import com.peyzaj.peyzajtakipserver.util.CurrentUser;
-import org.springframework.stereotype.Component;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 
 import java.time.LocalDateTime;
 
 /**
- * BaseEntity'deki zorunlu (nullable = false) denetim alanlarını doldurur.
- * Oturum açmış kullanıcı yoksa (ör. sistem işlemleri) SYSTEM_USER_ID yazılır.
+ * Her kayıt eklenirken / güncellenirken BaseEntity'deki denetim (audit) alanlarını doldurur.
+ * Bu alanlar veritabanında NOT NULL olduğu için doldurulmazsa save() hata verir.
  */
-@Component
 public class BaseEntityListener {
 
-    public static final Long SYSTEM_USER_ID = 0L;
+    // Giriş yapmış kullanıcı yoksa (ör. sistem işlemleri, henüz bitmemiş login akışı) kullanılacak id
+    private static final Long SYSTEM_USER_ID = 0L;
 
     @PrePersist
-    public void onPrePersist(BaseEntity baseEntity){
+    public void onPrePersist(BaseEntity baseEntity) {
         LocalDateTime now = LocalDateTime.now();
-        Long userId = currentUserId();
-        if (baseEntity.getInsertDateTime() == null) {
-            baseEntity.setInsertDateTime(now);
-        }
-        if (baseEntity.getInsertUserId() == null) {
-            baseEntity.setInsertUserId(userId);
-        }
+        Long userId = getCurrentUserId();
+
+        baseEntity.setInsertDateTime(now);
+        baseEntity.setInsertUserId(userId);
         baseEntity.setLastUpdateDateTime(now);
         baseEntity.setLastUpdateUserId(userId);
+
         if (baseEntity.getIsDeleted() == null) {
             baseEntity.setIsDeleted(false);
         }
     }
 
     @PreUpdate
-    public void onPreUpdate(BaseEntity baseEntity){
+    public void onPreUpdate(BaseEntity baseEntity) {
         baseEntity.setLastUpdateDateTime(LocalDateTime.now());
-        baseEntity.setLastUpdateUserId(currentUserId());
+        baseEntity.setLastUpdateUserId(getCurrentUserId());
     }
 
-    private static Long currentUserId() {
-        return CurrentUser.id().orElse(SYSTEM_USER_ID);
+    private Long getCurrentUserId() {
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        if (authentication != null
+                && authentication.isAuthenticated()
+                && authentication.getPrincipal() instanceof User user
+                && user.getId() != null) {
+            return user.getId();
+        }
+        return SYSTEM_USER_ID;
     }
 }

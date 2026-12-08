@@ -1,0 +1,17 @@
+package com.peyzaj.peyzajtakipserver.service;
+
+import com.peyzaj.peyzajtakipserver.Dtos.ProjectDto;
+import com.peyzaj.peyzajtakipserver.enums.ProjectStatus;
+
+import java.util.List;
+
+public interface ProjectService {
+    ProjectDto create(ProjectDto projectDto);
+    ProjectDto getById(Long id);
+    List<ProjectDto> getAll();
+    List<ProjectDto> getAllByStatus(ProjectStatus status);
+    List<ProjectDto> getAllByAssignedUserId(Long assignedUserId);
+    ProjectDto update(Long id, ProjectDto projectDto);
+    ProjectDto updateStatus(Long id, ProjectStatus status);
+    void delete(Long id);
+}
