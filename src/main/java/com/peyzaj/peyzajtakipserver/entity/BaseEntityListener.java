@@ -3,8 +3,7 @@ package com.peyzaj.peyzajtakipserver.entity;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.PreUpdate;
 
-import org.springframework.security.core.Authentication;
-import org.springframework.security.core.context.SecurityContextHolder;
+import com.peyzaj.peyzajtakipserver.util.CurrentUser;
 import org.springframework.stereotype.Component;
 
 import java.time.LocalDateTime;
@@ -42,10 +41,6 @@ public class BaseEntityListener {
     }
 
     private static Long currentUserId() {
-        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
-        if (auth != null && auth.getPrincipal() instanceof User user && user.getId() != null) {
-            return user.getId();
-        }
-        return SYSTEM_USER_ID;
+        return CurrentUser.id().orElse(SYSTEM_USER_ID);
     }
 }

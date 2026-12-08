@@ -1,12 +1,15 @@
 package com.peyzaj.peyzajtakipserver.service;
 
+import com.peyzaj.peyzajtakipserver.Dtos.CriticalStockSummaryDto;
 import com.peyzaj.peyzajtakipserver.Dtos.StockMovementResponseDto;
 import com.peyzaj.peyzajtakipserver.Dtos.StockQuantityChangeDto;
 import com.peyzaj.peyzajtakipserver.Dtos.StockRequestDto;
 import com.peyzaj.peyzajtakipserver.Dtos.StockResponseDto;
 import com.peyzaj.peyzajtakipserver.enums.StockStatus;
 
+import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 
 public interface StockService {
 
@@ -28,8 +31,16 @@ public interface StockService {
     /** "+" / "-" butonları: pozitif miktar IN, negatif miktar OUT hareketi oluşturur. */
     StockResponseDto changeQuantity(Long id, StockQuantityChangeDto request);
 
-    /** Kritik seviyedeki veya stokta olmayan aktif stoklar (kritik stok uyarıları ekranı). */
-    List<StockResponseDto> listCritical();
+    /**
+     * Kritik seviyedeki ve/veya stokta olmayan aktif ürünler (kritik stok uyarıları ekranı), en acil olan önce.
+     * status null ise ikisi birlikte; KRITIK veya STOKTA_YOK verilirse yalnız o durum. YETERLI geçersizdir.
+     */
+    List<StockResponseDto> listCritical(String name, Long categoryId, StockStatus status);
+
+    CriticalStockSummaryDto criticalSummary();
+
+    /** Silinmemiş ürünlerin güncel stok bilgisi, id'ye göre. Bulunamayan/silinmiş id'ler sonuçta yer almaz. */
+    Map<Long, StockResponseDto> findByIds(Collection<Long> ids);
 
     List<StockMovementResponseDto> listMovements(Long id);
 }

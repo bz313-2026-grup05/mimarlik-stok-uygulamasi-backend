@@ -1,5 +1,6 @@
 package com.peyzaj.peyzajtakipserver.controller;
 
+import com.peyzaj.peyzajtakipserver.Dtos.CriticalStockSummaryDto;
 import com.peyzaj.peyzajtakipserver.Dtos.StockMovementResponseDto;
 import com.peyzaj.peyzajtakipserver.Dtos.StockQuantityChangeDto;
 import com.peyzaj.peyzajtakipserver.Dtos.StockRequestDto;
@@ -50,10 +51,28 @@ public class StockController {
         return ResponseEntity.ok(stockService.list(name, categoryId, status, active));
     }
 
-    /** Kritik stok uyarıları: kritik seviyede veya stokta olmayan aktif ürünler. */
+    /**
+     * Kritik stok uyarıları: kritik seviyede ve/veya stokta olmayan aktif ürünler, en acil olan önce.
+     * GET /api/stocks/critical?status=KRITIK&categoryId=1&name=selvi  (status: KRITIK | STOKTA_YOK, opsiyonel)
+     */
     @GetMapping("/critical")
-    public ResponseEntity<List<StockResponseDto>> listCritical() {
-        return ResponseEntity.ok(stockService.listCritical());
+    public ResponseEntity<List<StockResponseDto>> listCritical(@RequestParam(required = false) String name,
+                                                               @RequestParam(required = false) @Positive Long categoryId,
+                                                               @RequestParam(required = false) StockStatus status) {
+        return ResponseEntity.ok(stockService.listCritical(name, categoryId, status));
+    }
+
+    /** Stokta olmayan aktif ürünler. */
+    @GetMapping("/out-of-stock")
+    public ResponseEntity<List<StockResponseDto>> listOutOfStock(@RequestParam(required = false) String name,
+                                                                 @RequestParam(required = false) @Positive Long categoryId) {
+        return ResponseEntity.ok(stockService.listCritical(name, categoryId, StockStatus.STOKTA_YOK));
+    }
+
+    /** Kritik / stokta yok sayıları. */
+    @GetMapping("/critical/summary")
+    public ResponseEntity<CriticalStockSummaryDto> criticalSummary() {
+        return ResponseEntity.ok(stockService.criticalSummary());
     }
 
     @GetMapping("/{id}")

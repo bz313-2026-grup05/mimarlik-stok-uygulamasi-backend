@@ -1,5 +1,6 @@
 package com.peyzaj.peyzajtakipserver.service.Impl;
 
+import com.peyzaj.peyzajtakipserver.Dtos.CriticalStockSummaryDto;
 import com.peyzaj.peyzajtakipserver.Dtos.StockQuantityChangeDto;
 import com.peyzaj.peyzajtakipserver.Dtos.StockRequestDto;
 import com.peyzaj.peyzajtakipserver.Dtos.StockResponseDto;
@@ -34,10 +35,13 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.argThat;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 /** Stok servis kuralları; veritabanı yerine Mockito ile sahte repository kullanılır. */
@@ -53,6 +57,8 @@ class StockServiceImplTest {
     private CategoryTypeRepository categoryRepository;
     @Mock
     private StockMovementRepository movementRepository;
+    @Mock
+    private StockAlertNotifier alertNotifier;
 
     private StockServiceImpl service;
 
@@ -63,7 +69,7 @@ class StockServiceImplTest {
     @BeforeEach
     void setUp() {
         service = new StockServiceImpl(productTypeRepository, categoryRepository, movementRepository,
-                DEFAULT_UNIT_ID, DEFAULT_CRITICAL_LEVEL);
+                alertNotifier, DEFAULT_UNIT_ID, DEFAULT_CRITICAL_LEVEL);
 
         lenient().when(movementRepository.sumQuantitiesByProductTypeIds(any(), any(), any()))
                 .thenAnswer(inv -> quantities.entrySet().stream().map(e -> view(e.getKey(), e.getValue())).toList());
@@ -85,21 +91,21 @@ class StockServiceImplTest {
     class ResolveStatus {
         @Test
         void sifirVeNegatifMiktarStoktaYok() {
-            assertThat(StockServiceImpl.resolveStatus(BigDecimal.ZERO, 10)).isEqualTo(StockStatus.STOKTA_YOK);
-            assertThat(StockServiceImpl.resolveStatus(new BigDecimal("-2"), 10)).isEqualTo(StockStatus.STOKTA_YOK);
-            assertThat(StockServiceImpl.resolveStatus(null, 10)).isEqualTo(StockStatus.STOKTA_YOK);
+            assertThat(StockStatus.of(BigDecimal.ZERO, 10)).isEqualTo(StockStatus.STOKTA_YOK);
+            assertThat(StockStatus.of(new BigDecimal("-2"), 10)).isEqualTo(StockStatus.STOKTA_YOK);
+            assertThat(StockStatus.of(null, 10)).isEqualTo(StockStatus.STOKTA_YOK);
         }
 
         @Test
         void kritikSeviyeVeAltiKritik() {
-            assertThat(StockServiceImpl.resolveStatus(new BigDecimal("3"), 10)).isEqualTo(StockStatus.KRITIK);
-            assertThat(StockServiceImpl.resolveStatus(new BigDecimal("10"), 10)).isEqualTo(StockStatus.KRITIK);
+            assertThat(StockStatus.of(new BigDecimal("3"), 10)).isEqualTo(StockStatus.KRITIK);
+            assertThat(StockStatus.of(new BigDecimal("10"), 10)).isEqualTo(StockStatus.KRITIK);
         }
 
         @Test
         void kritikSeviyeUstuYeterli() {
-            assertThat(StockServiceImpl.resolveStatus(new BigDecimal("11"), 10)).isEqualTo(StockStatus.YETERLI);
-            assertThat(StockServiceImpl.resolveStatus(new BigDecimal("1"), null)).isEqualTo(StockStatus.YETERLI);
+            assertThat(StockStatus.of(new BigDecimal("11"), 10)).isEqualTo(StockStatus.YETERLI);
+            assertThat(StockStatus.of(new BigDecimal("1"), null)).isEqualTo(StockStatus.YETERLI);
         }
     }
 
@@ -131,6 +137,28 @@ class StockServiceImplTest {
             StockMovementEntity m = capturedMovement();
             assertThat(m.getMovementType()).isEqualTo(StockMovementType.OUT);
             assertThat(m.getQuantity()).isEqualByComparingTo("1");
+        }
+
+        @Test
+        void bildirimTetikleyicisineOncekiVeYeniDurumGonderilir() {
+            ProductTypeEntity selvi = product(1L, "Selvi", 5L, 10, true);
+            when(productTypeRepository.findNotDeletedByIdForUpdate(1L)).thenReturn(Optional.of(selvi));
+            quantities.put(1L, new BigDecimal("11"));
+
+            service.changeQuantity(1L, change("-2"));
+
+            verify(alertNotifier).onStockStatusChanged(eq(selvi), argThat(q -> q.compareTo(new BigDecimal("9")) == 0),
+                    eq(StockStatus.YETERLI), eq(StockStatus.KRITIK));
+        }
+
+        @Test
+        void hataliIslemdeBildirimTetiklenmez() {
+            when(productTypeRepository.findNotDeletedByIdForUpdate(1L))
+                    .thenReturn(Optional.of(product(1L, "Selvi", 5L, 10, true)));
+            quantities.put(1L, new BigDecimal("1"));
+
+            assertThatThrownBy(() -> service.changeQuantity(1L, change("-5"))).isInstanceOf(BadRequestException.class);
+            verifyNoInteractions(alertNotifier);
         }
 
         @Test
@@ -205,6 +233,8 @@ class StockServiceImplTest {
 
             assertThat(dto.getStatus()).isEqualTo(StockStatus.STOKTA_YOK);
             verify(movementRepository, never()).save(any());
+            verify(alertNotifier).onStockStatusChanged(any(), argThat(q -> q.signum() == 0),
+                    isNull(), eq(StockStatus.STOKTA_YOK));
         }
 
         @Test
@@ -252,6 +282,20 @@ class StockServiceImplTest {
             StockMovementEntity m = capturedMovement();
             assertThat(m.getMovementType()).isEqualTo(StockMovementType.ADJUSTMENT);
             assertThat(m.getQuantity()).isEqualByComparingTo("-3");
+            verify(alertNotifier).onStockStatusChanged(eq(selvi), argThat(q -> q.compareTo(new BigDecimal("5")) == 0),
+                    eq(StockStatus.KRITIK), eq(StockStatus.KRITIK));
+        }
+
+        @Test
+        void kritikSeviyeYukselinceDurumKotulesirseBildirimTetiklenir() {
+            ProductTypeEntity defne = product(1L, "Defne", 5L, 10, true);
+            when(productTypeRepository.findNotDeletedByIdForUpdate(1L)).thenReturn(Optional.of(defne));
+            when(productTypeRepository.searchByCategoryAndNamePattern(eq(5L), anyString())).thenReturn(List.of(defne));
+            quantities.put(1L, new BigDecimal("15"));
+
+            service.update(1L, request("Defne", 5L, 20, null));
+
+            verify(alertNotifier).onStockStatusChanged(eq(defne), any(), eq(StockStatus.YETERLI), eq(StockStatus.KRITIK));
         }
 
         @Test
@@ -288,7 +332,8 @@ class StockServiceImplTest {
         @BeforeEach
         void data() {
             categories.add(category(5L, "Ağaçlar", true));
-            when(productTypeRepository.searchByNamePattern(anyString())).thenReturn(List.of(
+            // lenient: bazı testler (ör. geçersiz status) sorguya hiç ulaşmadan hata fırlatır
+            lenient().when(productTypeRepository.searchByNamePattern(anyString())).thenReturn(List.of(
                     product(1L, "Zeytin Ağacı", 5L, 10, true),
                     product(2L, "Selvi", 5L, 10, true),
                     product(3L, "Ağaç Kazığı", 5L, 10, false)));
@@ -319,9 +364,46 @@ class StockServiceImplTest {
 
         @Test
         void kritikListesiPasifVeYeterliUrunleriIcermez() {
-            assertThat(service.listCritical())
+            assertThat(service.listCritical(null, null, null))
                     .extracting(StockResponseDto::getName)
                     .containsExactly("Selvi");
+        }
+
+        @Test
+        void stoktaOlmayanlarAyriListelenir() {
+            quantities.put(1L, BigDecimal.ZERO);
+            assertThat(service.listCritical(null, null, StockStatus.STOKTA_YOK))
+                    .extracting(StockResponseDto::getName)
+                    .containsExactly("Zeytin Ağacı");
+            assertThat(service.listCritical(null, null, StockStatus.KRITIK))
+                    .extracting(StockResponseDto::getName)
+                    .containsExactly("Selvi");
+        }
+
+        @Test
+        void kritikListesindeAramaVeEnAcilOnce() {
+            quantities.put(1L, new BigDecimal("1"));   // 1/10 -> daha acil
+            assertThat(service.listCritical(null, null, null))
+                    .extracting(StockResponseDto::getName)
+                    .containsExactly("Zeytin Ağacı", "Selvi");
+            assertThat(service.listCritical("SELVİ", null, null))
+                    .extracting(StockResponseDto::getName)
+                    .containsExactly("Selvi");
+        }
+
+        @Test
+        void kritikListesindeYeterliDurumuGecersiz() {
+            assertThatThrownBy(() -> service.listCritical(null, null, StockStatus.YETERLI))
+                    .isInstanceOf(BadRequestException.class);
+        }
+
+        @Test
+        void ozetSayilari() {
+            quantities.put(1L, BigDecimal.ZERO);
+            CriticalStockSummaryDto summary = service.criticalSummary();
+            assertThat(summary.getCriticalCount()).isEqualTo(1);
+            assertThat(summary.getOutOfStockCount()).isEqualTo(1);
+            assertThat(summary.getTotalAlertCount()).isEqualTo(2);
         }
     }
 
