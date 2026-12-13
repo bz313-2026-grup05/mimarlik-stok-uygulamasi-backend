@@ -2,6 +2,7 @@ package com.peyzaj.peyzajtakipserver.service.Impl;
 
 import com.peyzaj.peyzajtakipserver.Dtos.NotificationDto;
 import com.peyzaj.peyzajtakipserver.Dtos.ProjectDto;
+import com.peyzaj.peyzajtakipserver.Dtos.ProjectSummaryDto;
 import com.peyzaj.peyzajtakipserver.converter.ProjectConverter;
 import com.peyzaj.peyzajtakipserver.entity.ProjectEntity;
 import com.peyzaj.peyzajtakipserver.entity.User;
@@ -17,7 +18,10 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.time.DayOfWeek;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.util.List;
 import java.util.Objects;
 
@@ -71,6 +75,56 @@ public class ProjectServiceImpl implements ProjectService {
         findUser(assignedUserId);
         return projectConverter.toDtoList(
                 projectRepository.findAllByAssignedUser_IdAndIsDeletedFalseOrderByScheduledDateTimeAsc(assignedUserId));
+    }
+
+    @Override
+    public ProjectSummaryDto getSummary() {
+        LocalDate today = LocalDate.now();
+        LocalDateTime todayStart = today.atStartOfDay();
+        LocalDateTime todayEnd = today.atTime(LocalTime.of(23, 59, 59));
+
+        LocalDateTime weekStart = today.with(DayOfWeek.MONDAY).atStartOfDay();
+        LocalDateTime weekEnd = today.with(DayOfWeek.SUNDAY).atTime(LocalTime.of(23, 59, 59));
+
+        long todayCount = projectRepository
+                .countByScheduledDateTimeBetweenAndStatusNotAndIsDeletedFalse(
+                        todayStart, todayEnd, ProjectStatus.COMPLETED);
+        long weekCount = projectRepository
+                .countByScheduledDateTimeBetweenAndStatusNotAndIsDeletedFalse(
+                        weekStart, weekEnd, ProjectStatus.COMPLETED);
+
+        return new ProjectSummaryDto(todayCount, weekCount);
+    }
+
+    @Override
+    public List<ProjectDto> getToday() {
+        LocalDate today = LocalDate.now();
+        return projectConverter.toDtoList(
+                projectRepository.findAllByScheduledDateTimeBetweenAndIsDeletedFalseOrderByScheduledDateTimeAsc(
+                        today.atStartOfDay(),
+                        today.atTime(LocalTime.of(23, 59, 59))
+                )
+        );
+    }
+
+    @Override
+    public List<ProjectDto> getUpcoming() {
+        LocalDateTime endOfToday = LocalDate.now().atTime(LocalTime.of(23, 59, 59));
+        return projectConverter.toDtoList(
+                projectRepository.findAllByScheduledDateTimeAfterAndStatusNotAndIsDeletedFalseOrderByScheduledDateTimeAsc(
+                        endOfToday,
+                        ProjectStatus.COMPLETED
+                )
+        );
+    }
+
+    @Override
+    public List<ProjectDto> getCompleted() {
+        return projectConverter.toDtoList(
+                projectRepository.findAllByStatusAndIsDeletedFalseOrderByScheduledDateTimeAsc(
+                        ProjectStatus.COMPLETED
+                )
+        );
     }
 
     @Override
