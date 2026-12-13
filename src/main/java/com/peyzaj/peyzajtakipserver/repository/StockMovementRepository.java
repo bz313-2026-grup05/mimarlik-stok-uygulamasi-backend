@@ -9,11 +9,17 @@ import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import java.math.BigDecimal;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
 @Repository
 public interface StockMovementRepository extends JpaRepository<StockMovementEntity, Long> {
+
+    String SIGNED_QUANTITY =
+            "case when m.movementType in :plusTypes then m.quantity " +
+            "     when m.movementType = :minusType then -m.quantity " +
+            "     else m.quantity end";
 
     // Silinmemiş (isDeleted = false) tek bir hareketi getirir
     @EntityGraph(attributePaths = "product")
@@ -42,4 +48,26 @@ public interface StockMovementRepository extends JpaRepository<StockMovementEnti
             """)
     BigDecimal calculateCurrentStock(@Param("productTypeId") Long productTypeId,
                                      @Param("outType") StockMovementType outType);
+
+    @Query("select m.product.id as productTypeId, coalesce(sum(" + SIGNED_QUANTITY + "), 0) as quantity " +
+            "from StockMovementEntity m where m.isDeleted = false and m.product.id in :ids " +
+            "group by m.product.id")
+    List<StockQuantityView> sumQuantitiesByProductTypeIds(@Param("ids") Collection<Long> productTypeIds,
+                                                          @Param("plusTypes") Collection<StockMovementType> plusTypes,
+                                                          @Param("minusType") StockMovementType minusType);
+
+    @Query("select coalesce(sum(" + SIGNED_QUANTITY + "), 0) " +
+            "from StockMovementEntity m where m.isDeleted = false and m.product.id = :id")
+    BigDecimal sumQuantityByProductTypeId(@Param("id") Long productTypeId,
+                                          @Param("plusTypes") Collection<StockMovementType> plusTypes,
+                                          @Param("minusType") StockMovementType minusType);
+
+    @Query("select m from StockMovementEntity m where m.isDeleted = false and m.product.id = :id " +
+            "order by m.movementDate desc, m.id desc")
+    List<StockMovementEntity> findByProductTypeId(@Param("id") Long productTypeId);
+
+    interface StockQuantityView {
+        Long getProductTypeId();
+        BigDecimal getQuantity();
+    }
 }

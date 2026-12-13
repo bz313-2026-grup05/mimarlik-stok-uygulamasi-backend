@@ -2,7 +2,7 @@ package com.peyzaj.peyzajtakipserver.service.Impl;
 
 import com.peyzaj.peyzajtakipserver.Dtos.CategoryRequestDto;
 import com.peyzaj.peyzajtakipserver.Dtos.CategoryResponseDto;
-import com.peyzaj.peyzajtakipserver.entity.CategoryTypeEntity;
+import com.peyzaj.peyzajtakipserver.entity.ProductCategoryEntity;
 import com.peyzaj.peyzajtakipserver.exception.BadRequestException;
 import com.peyzaj.peyzajtakipserver.exception.ConflictException;
 import com.peyzaj.peyzajtakipserver.exception.ResourceNotFoundException;
@@ -40,9 +40,9 @@ class CategoryServiceImplTest {
 
     private CategoryServiceImpl service;
 
-    private CategoryTypeEntity agaclar;
-    private CategoryTypeEntity calilar;
-    private CategoryTypeEntity eski;
+    private ProductCategoryEntity agaclar;
+    private ProductCategoryEntity calilar;
+    private ProductCategoryEntity eski;
 
     @BeforeEach
     void setUp() {
@@ -53,8 +53,8 @@ class CategoryServiceImplTest {
 
         lenient().when(categoryRepository.findAllNotDeleted()).thenReturn(List.of(agaclar, calilar, eski));
         lenient().when(categoryRepository.findNotDeletedById(1L)).thenReturn(Optional.of(agaclar));
-        lenient().when(categoryRepository.save(any(CategoryTypeEntity.class))).thenAnswer(inv -> {
-            CategoryTypeEntity c = inv.getArgument(0);
+        lenient().when(categoryRepository.save(any(ProductCategoryEntity.class))).thenAnswer(inv -> {
+            ProductCategoryEntity c = inv.getArgument(0);
             if (c.getId() == null) {
                 c.setId(50L);
             }

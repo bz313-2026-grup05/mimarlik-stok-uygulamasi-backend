@@ -208,7 +208,7 @@ class StockNotificationServiceImplTest {
         n.setType(TYPE);
         n.setTitle(StockAlertNotifier.TITLE_CRITICAL);
         n.setMessage("mesaj");
-        n.setProductTypeId(productId);
+        n.setProductId(productId);
         n.setIsRead(read);
         n.setReadDateTime(read ? createdAt : null);
         n.setInsertDateTime(createdAt);

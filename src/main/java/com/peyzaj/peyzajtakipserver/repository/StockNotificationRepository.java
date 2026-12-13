@@ -25,12 +25,12 @@ public interface StockNotificationRepository extends JpaRepository<NotificationE
 
     /** Okunmamış, ürünü silinmemiş bildirim sayısı (ekrandaki "Bildirim (2)" rozeti). */
     @Query("select count(n) from NotificationEntity n where n.userId = :userId and n.type = :type " +
-            "and n.isRead = false and n.isDeleted = false and exists (select p.id from ProductTypeEntity p " +
-            "where p.id = n.productTypeId and p.isDeleted = false)")
+            "and n.isRead = false and n.isDeleted = false and exists (select p.id from ProductEntity p " +
+            "where p.id = n.productId and p.isDeleted = false)")
     long countUnread(@Param("userId") Long userId, @Param("type") NotificationType type);
 
     /** Tekrar önleme: aynı ürün ve aynı seviye (başlık) için hâlâ okunmamış bildirimi olan kullanıcılar. */
-    @Query("select distinct n.userId from NotificationEntity n where n.type = :type and n.productTypeId = :productId " +
+    @Query("select distinct n.userId from NotificationEntity n where n.type = :type and n.productId = :productId " +
             "and n.title = :title and n.isRead = false and n.isDeleted = false")
     List<Long> findUserIdsWithUnread(@Param("type") NotificationType type, @Param("productId") Long productId,
                                      @Param("title") String title);

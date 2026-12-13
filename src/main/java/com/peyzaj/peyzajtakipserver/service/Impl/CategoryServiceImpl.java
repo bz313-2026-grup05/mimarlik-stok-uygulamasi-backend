@@ -3,7 +3,7 @@ package com.peyzaj.peyzajtakipserver.service.Impl;
 import com.peyzaj.peyzajtakipserver.Dtos.CategoryRequestDto;
 import com.peyzaj.peyzajtakipserver.Dtos.CategoryResponseDto;
 import com.peyzaj.peyzajtakipserver.Dtos.StockResponseDto;
-import com.peyzaj.peyzajtakipserver.entity.CategoryTypeEntity;
+import com.peyzaj.peyzajtakipserver.entity.ProductCategoryEntity;
 import com.peyzaj.peyzajtakipserver.exception.BadRequestException;
 import com.peyzaj.peyzajtakipserver.exception.ConflictException;
 import com.peyzaj.peyzajtakipserver.exception.ResourceNotFoundException;
@@ -38,7 +38,7 @@ public class CategoryServiceImpl implements CategoryService {
     @Override
     public List<CategoryResponseDto> list(String name, Boolean active) {
         // Ad filtresi Türkçe karakter duyarsız olması için Java tarafında uygulanır.
-        List<CategoryTypeEntity> categories = categoryRepository.findAllNotDeleted();
+        List<ProductCategoryEntity> categories = categoryRepository.findAllNotDeleted();
 
         Map<Long, Long> counts = productTypeRepository.countNotDeletedGroupedByCategory().stream()
                 .collect(Collectors.toMap(ProductTypeRepository.CategoryStockCountView::getCategoryId,
@@ -53,7 +53,7 @@ public class CategoryServiceImpl implements CategoryService {
 
     @Override
     public CategoryResponseDto getById(Long id) {
-        CategoryTypeEntity category = findOrThrow(id);
+        ProductCategoryEntity category = findOrThrow(id);
         return toDto(category, productTypeRepository.countNotDeletedByCategoryId(id));
     }
 
@@ -63,19 +63,19 @@ public class CategoryServiceImpl implements CategoryService {
         String name = normalizeName(request.getName());
         ensureNameIsUnique(name, null);
 
-        CategoryTypeEntity entity = new CategoryTypeEntity();
+        ProductCategoryEntity entity = new ProductCategoryEntity();
         entity.setName(name);
         entity.setDescription(trimToNull(request.getDescription()));
         entity.setIsActive(request.getIsActive() == null || request.getIsActive());
 
-        CategoryTypeEntity saved = categoryRepository.save(entity);
+        ProductCategoryEntity saved = categoryRepository.save(entity);
         return toDto(saved, 0L);
     }
 
     @Override
     @Transactional
     public CategoryResponseDto update(Long id, CategoryRequestDto request) {
-        CategoryTypeEntity entity = findOrThrow(id);
+        ProductCategoryEntity entity = findOrThrow(id);
         String name = normalizeName(request.getName());
         ensureNameIsUnique(name, id);
 
@@ -92,14 +92,14 @@ public class CategoryServiceImpl implements CategoryService {
             entity.setIsActive(request.getIsActive());
         }
 
-        CategoryTypeEntity saved = categoryRepository.save(entity);
+        ProductCategoryEntity saved = categoryRepository.save(entity);
         return toDto(saved, stockCount);
     }
 
     @Override
     @Transactional
     public void delete(Long id) {
-        CategoryTypeEntity entity = findOrThrow(id);
+        ProductCategoryEntity entity = findOrThrow(id);
         long stockCount = productTypeRepository.countNotDeletedByCategoryId(id);
         if (stockCount > 0) {
             throw new ConflictException("Bu kategoriye bağlı " + stockCount
@@ -129,7 +129,7 @@ public class CategoryServiceImpl implements CategoryService {
         }
     }
 
-    private CategoryTypeEntity findOrThrow(Long id) {
+    private ProductCategoryEntity findOrThrow(Long id) {
         return categoryRepository.findNotDeletedById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Kategori bulunamadı. id=" + id));
     }
@@ -142,7 +142,7 @@ public class CategoryServiceImpl implements CategoryService {
         return name;
     }
 
-    private static CategoryResponseDto toDto(CategoryTypeEntity c, long stockCount) {
+    private static CategoryResponseDto toDto(ProductCategoryEntity c, long stockCount) {
         return CategoryResponseDto.builder()
                 .id(c.getId())
                 .name(c.getName())

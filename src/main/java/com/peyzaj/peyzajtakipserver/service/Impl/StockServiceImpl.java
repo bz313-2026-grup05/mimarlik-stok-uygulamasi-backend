@@ -5,8 +5,8 @@ import com.peyzaj.peyzajtakipserver.Dtos.StockMovementResponseDto;
 import com.peyzaj.peyzajtakipserver.Dtos.StockQuantityChangeDto;
 import com.peyzaj.peyzajtakipserver.Dtos.StockRequestDto;
 import com.peyzaj.peyzajtakipserver.Dtos.StockResponseDto;
-import com.peyzaj.peyzajtakipserver.entity.CategoryTypeEntity;
-import com.peyzaj.peyzajtakipserver.entity.ProductTypeEntity;
+import com.peyzaj.peyzajtakipserver.entity.ProductCategoryEntity;
+import com.peyzaj.peyzajtakipserver.entity.ProductEntity;
 import com.peyzaj.peyzajtakipserver.entity.StockMovementEntity;
 import com.peyzaj.peyzajtakipserver.enums.StockMovementType;
 import com.peyzaj.peyzajtakipserver.enums.StockStatus;
@@ -73,7 +73,7 @@ public class StockServiceImpl implements StockService {
 
     @Override
     public List<StockResponseDto> list(String name, Long categoryId, StockStatus status, Boolean active) {
-        List<ProductTypeEntity> products = (categoryId == null
+        List<ProductEntity> products = (categoryId == null
                 ? productTypeRepository.searchByNamePattern(ALL)
                 : productTypeRepository.searchByCategoryAndNamePattern(categoryId, ALL))
                 .stream()
@@ -118,7 +118,7 @@ public class StockServiceImpl implements StockService {
         if (ids == null || ids.isEmpty()) {
             return Map.of();
         }
-        List<ProductTypeEntity> products = productTypeRepository.findAllById(ids).stream()
+        List<ProductEntity> products = productTypeRepository.findAllById(ids).stream()
                 .filter(p -> !Boolean.TRUE.equals(p.getIsDeleted()))
                 .toList();
         return toDtos(products).stream().collect(Collectors.toMap(StockResponseDto::getId, Function.identity()));
@@ -147,19 +147,19 @@ public class StockServiceImpl implements StockService {
     @Override
     @Transactional
     public StockResponseDto create(StockRequestDto request) {
-        CategoryTypeEntity category = findUsableCategory(request.getCategoryId());
+        ProductCategoryEntity category = findUsableCategory(request.getCategoryId());
         String name = normalizeName(request.getName());
         ensureNameIsUniqueInCategory(name, category.getId(), null);
 
-        ProductTypeEntity entity = new ProductTypeEntity();
+        ProductEntity entity = new ProductEntity();
         entity.setName(name);
         entity.setDescription(trimToNull(request.getDescription()));
-        entity.setCategoryId(category.getId());
+        entity.setCategory(category);
         entity.setUnitId(request.getUnitId() != null ? request.getUnitId() : defaultUnitId);
         entity.setImageUrl(trimToNull(request.getImageUrl()));
         entity.setMinStockLevel(request.getMinStockLevel() != null ? request.getMinStockLevel() : defaultCriticalLevel);
         entity.setIsActive(request.getIsActive() == null || request.getIsActive());
-        ProductTypeEntity saved = productTypeRepository.save(entity);
+        ProductEntity saved = productTypeRepository.save(entity);
 
         BigDecimal initial = request.getQuantity();
         if (initial != null && initial.signum() > 0) {
@@ -173,20 +173,21 @@ public class StockServiceImpl implements StockService {
     @Override
     @Transactional
     public StockResponseDto update(Long id, StockRequestDto request) {
-        ProductTypeEntity entity = productTypeRepository.findNotDeletedByIdForUpdate(id)
+        ProductEntity entity = productTypeRepository.findNotDeletedByIdForUpdate(id)
                 .orElseThrow(() -> notFound(id));
 
         BigDecimal currentQty = currentQuantity(id);
         StockStatus before = Boolean.TRUE.equals(entity.getIsActive())
                 ? StockStatus.of(currentQty, entity.getMinStockLevel()) : null;
 
-        Long targetCategoryId = request.getCategoryId().equals(entity.getCategoryId())
-                ? entity.getCategoryId()
-                : findUsableCategory(request.getCategoryId()).getId();
+        Long currentCategoryId = entity.getCategory().getId();
+        ProductCategoryEntity targetCategory = request.getCategoryId().equals(currentCategoryId)
+                ? entity.getCategory()
+                : findUsableCategory(request.getCategoryId());
         String name = normalizeName(request.getName());
-        ensureNameIsUniqueInCategory(name, targetCategoryId, id);
+        ensureNameIsUniqueInCategory(name, targetCategory.getId(), id);
 
-        entity.setCategoryId(targetCategoryId);
+        entity.setCategory(targetCategory);
         entity.setName(name);
         entity.setDescription(trimToNull(request.getDescription()));
         if (request.getUnitId() != null) {
@@ -199,7 +200,7 @@ public class StockServiceImpl implements StockService {
         if (request.getIsActive() != null) {
             entity.setIsActive(request.getIsActive());
         }
-        ProductTypeEntity saved = productTypeRepository.save(entity);
+        ProductEntity saved = productTypeRepository.save(entity);
 
         BigDecimal newQty = currentQty;
         if (request.getQuantity() != null) {
@@ -219,7 +220,7 @@ public class StockServiceImpl implements StockService {
     @Override
     @Transactional
     public void delete(Long id) {
-        ProductTypeEntity entity = findOrThrow(id);
+        ProductEntity entity = findOrThrow(id);
         entity.setIsDeleted(true);
         entity.setIsActive(false);
         productTypeRepository.save(entity);
@@ -233,7 +234,7 @@ public class StockServiceImpl implements StockService {
             throw new BadRequestException("Miktar sıfır olamaz.");
         }
         // Satır kilidi: aynı stok için eşzamanlı +/- işlemleri sırayla işlenir, stok eksiye düşmez.
-        ProductTypeEntity entity = productTypeRepository.findNotDeletedByIdForUpdate(id)
+        ProductEntity entity = productTypeRepository.findNotDeletedByIdForUpdate(id)
                 .orElseThrow(() -> notFound(id));
         if (!Boolean.TRUE.equals(entity.getIsActive())) {
             throw new BadRequestException("Pasif durumdaki stok için miktar değişikliği yapılamaz.");
@@ -258,29 +259,29 @@ public class StockServiceImpl implements StockService {
 
     // ---------------------------------------------------------------- yardımcılar
 
-    private List<StockResponseDto> toDtos(List<ProductTypeEntity> products) {
+    private List<StockResponseDto> toDtos(List<ProductEntity> products) {
         if (products.isEmpty()) {
             return List.of();
         }
-        List<Long> ids = products.stream().map(ProductTypeEntity::getId).toList();
+        List<Long> ids = products.stream().map(ProductEntity::getId).toList();
         Map<Long, BigDecimal> quantities = movementRepository
                 .sumQuantitiesByProductTypeIds(ids, PLUS_TYPES, MINUS_TYPE).stream()
                 .collect(Collectors.toMap(StockMovementRepository.StockQuantityView::getProductTypeId,
                         StockMovementRepository.StockQuantityView::getQuantity));
 
-        List<Long> categoryIds = products.stream().map(ProductTypeEntity::getCategoryId).distinct().toList();
-        Map<Long, CategoryTypeEntity> categories = categoryRepository.findAllByIdIn(categoryIds).stream()
-                .collect(Collectors.toMap(CategoryTypeEntity::getId, Function.identity()));
+        List<Long> categoryIds = products.stream().map(p -> p.getCategory().getId()).distinct().toList();
+        Map<Long, ProductCategoryEntity> categories = categoryRepository.findAllByIdIn(categoryIds).stream()
+                .collect(Collectors.toMap(ProductCategoryEntity::getId, Function.identity()));
 
         return products.stream().map(p -> {
             BigDecimal qty = normalize(quantities.getOrDefault(p.getId(), BigDecimal.ZERO));
             StockStatus status = StockStatus.of(qty, p.getMinStockLevel());
-            CategoryTypeEntity category = categories.get(p.getCategoryId());
+            ProductCategoryEntity category = categories.get(p.getCategory().getId());
             return StockResponseDto.builder()
                     .id(p.getId())
                     .name(p.getName())
                     .description(p.getDescription())
-                    .categoryId(p.getCategoryId())
+                    .categoryId(p.getCategory().getId())
                     .categoryName(category == null ? null : category.getName())
                     .unitId(p.getUnitId())
                     .imageUrl(p.getImageUrl())
@@ -300,10 +301,10 @@ public class StockServiceImpl implements StockService {
         return sum == null ? BigDecimal.ZERO : sum;
     }
 
-    private void addMovement(ProductTypeEntity product, StockMovementType type, BigDecimal quantity,
+    private void addMovement(ProductEntity product, StockMovementType type, BigDecimal quantity,
                              String referenceNo, String description) {
         StockMovementEntity movement = new StockMovementEntity();
-        movement.setProductType(product);
+        movement.setProduct(product);
         movement.setMovementType(type);
         movement.setQuantity(quantity);
         movement.setMovementDate(LocalDateTime.now());
@@ -325,8 +326,8 @@ public class StockServiceImpl implements StockService {
         }
     }
 
-    private CategoryTypeEntity findUsableCategory(Long categoryId) {
-        CategoryTypeEntity category = categoryRepository.findNotDeletedById(categoryId)
+    private ProductCategoryEntity findUsableCategory(Long categoryId) {
+        ProductCategoryEntity category = categoryRepository.findNotDeletedById(categoryId)
                 .orElseThrow(() -> new BadRequestException("Geçersiz kategori. id=" + categoryId));
         if (!Boolean.TRUE.equals(category.getIsActive())) {
             throw new BadRequestException("Pasif bir kategoriye stok atanamaz. id=" + categoryId);
@@ -334,7 +335,7 @@ public class StockServiceImpl implements StockService {
         return category;
     }
 
-    private ProductTypeEntity findOrThrow(Long id) {
+    private ProductEntity findOrThrow(Long id) {
         return productTypeRepository.findNotDeletedById(id).orElseThrow(() -> notFound(id));
     }
 

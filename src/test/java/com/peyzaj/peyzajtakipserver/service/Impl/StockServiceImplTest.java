@@ -4,8 +4,8 @@ import com.peyzaj.peyzajtakipserver.Dtos.CriticalStockSummaryDto;
 import com.peyzaj.peyzajtakipserver.Dtos.StockQuantityChangeDto;
 import com.peyzaj.peyzajtakipserver.Dtos.StockRequestDto;
 import com.peyzaj.peyzajtakipserver.Dtos.StockResponseDto;
-import com.peyzaj.peyzajtakipserver.entity.CategoryTypeEntity;
-import com.peyzaj.peyzajtakipserver.entity.ProductTypeEntity;
+import com.peyzaj.peyzajtakipserver.entity.ProductCategoryEntity;
+import com.peyzaj.peyzajtakipserver.entity.ProductEntity;
 import com.peyzaj.peyzajtakipserver.entity.StockMovementEntity;
 import com.peyzaj.peyzajtakipserver.enums.StockMovementType;
 import com.peyzaj.peyzajtakipserver.enums.StockStatus;
@@ -64,7 +64,7 @@ class StockServiceImplTest {
 
     /** product id -> hareketlerden hesaplanmış miktar (sahte). */
     private final Map<Long, BigDecimal> quantities = new HashMap<>();
-    private final List<CategoryTypeEntity> categories = new ArrayList<>();
+    private final List<ProductCategoryEntity> categories = new ArrayList<>();
 
     @BeforeEach
     void setUp() {
@@ -76,8 +76,8 @@ class StockServiceImplTest {
         lenient().when(movementRepository.sumQuantityByProductTypeId(any(), any(), any()))
                 .thenAnswer(inv -> quantities.getOrDefault(inv.<Long>getArgument(0), BigDecimal.ZERO));
         lenient().when(categoryRepository.findAllByIdIn(anyList())).thenAnswer(inv -> categories);
-        lenient().when(productTypeRepository.save(any(ProductTypeEntity.class))).thenAnswer(inv -> {
-            ProductTypeEntity p = inv.getArgument(0);
+        lenient().when(productTypeRepository.save(any(ProductEntity.class))).thenAnswer(inv -> {
+            ProductEntity p = inv.getArgument(0);
             if (p.getId() == null) {
                 p.setId(100L);
             }
@@ -115,7 +115,7 @@ class StockServiceImplTest {
     class ChangeQuantity {
         @Test
         void artiGirisHareketiOlusturur() {
-            ProductTypeEntity selvi = product(1L, "Selvi", 5L, 10, true);
+            ProductEntity selvi = product(1L, "Selvi", 5L, 10, true);
             when(productTypeRepository.findNotDeletedByIdForUpdate(1L)).thenReturn(Optional.of(selvi));
 
             service.changeQuantity(1L, change("2"));
@@ -123,7 +123,7 @@ class StockServiceImplTest {
             StockMovementEntity m = capturedMovement();
             assertThat(m.getMovementType()).isEqualTo(StockMovementType.IN);
             assertThat(m.getQuantity()).isEqualByComparingTo("2");
-            assertThat(m.getProductType()).isSameAs(selvi);
+            assertThat(m.getProduct()).isSameAs(selvi);
         }
 
         @Test
@@ -141,7 +141,7 @@ class StockServiceImplTest {
 
         @Test
         void bildirimTetikleyicisineOncekiVeYeniDurumGonderilir() {
-            ProductTypeEntity selvi = product(1L, "Selvi", 5L, 10, true);
+            ProductEntity selvi = product(1L, "Selvi", 5L, 10, true);
             when(productTypeRepository.findNotDeletedByIdForUpdate(1L)).thenReturn(Optional.of(selvi));
             quantities.put(1L, new BigDecimal("11"));
 
@@ -272,7 +272,7 @@ class StockServiceImplTest {
     class Update {
         @Test
         void hedefMiktarFarkiDuzeltmeHareketiOlarakKaydedilir() {
-            ProductTypeEntity selvi = product(1L, "Selvi", 5L, 10, true);
+            ProductEntity selvi = product(1L, "Selvi", 5L, 10, true);
             when(productTypeRepository.findNotDeletedByIdForUpdate(1L)).thenReturn(Optional.of(selvi));
             when(productTypeRepository.searchByCategoryAndNamePattern(eq(5L), anyString())).thenReturn(List.of(selvi));
             quantities.put(1L, new BigDecimal("8"));
@@ -288,7 +288,7 @@ class StockServiceImplTest {
 
         @Test
         void kritikSeviyeYukselinceDurumKotulesirseBildirimTetiklenir() {
-            ProductTypeEntity defne = product(1L, "Defne", 5L, 10, true);
+            ProductEntity defne = product(1L, "Defne", 5L, 10, true);
             when(productTypeRepository.findNotDeletedByIdForUpdate(1L)).thenReturn(Optional.of(defne));
             when(productTypeRepository.searchByCategoryAndNamePattern(eq(5L), anyString())).thenReturn(List.of(defne));
             quantities.put(1L, new BigDecimal("15"));
@@ -300,7 +300,7 @@ class StockServiceImplTest {
 
         @Test
         void urunKendiAdiylaGuncellenebilir() {
-            ProductTypeEntity selvi = product(1L, "Selvi", 5L, 10, true);
+            ProductEntity selvi = product(1L, "Selvi", 5L, 10, true);
             when(productTypeRepository.findNotDeletedByIdForUpdate(1L)).thenReturn(Optional.of(selvi));
             when(productTypeRepository.searchByCategoryAndNamePattern(eq(5L), anyString())).thenReturn(List.of(selvi));
 
@@ -313,7 +313,7 @@ class StockServiceImplTest {
 
         @Test
         void baskaKategoriyeTasirkenOradakiAyniAdEngellenir() {
-            ProductTypeEntity selvi = product(1L, "Selvi", 5L, 10, true);
+            ProductEntity selvi = product(1L, "Selvi", 5L, 10, true);
             when(productTypeRepository.findNotDeletedByIdForUpdate(1L)).thenReturn(Optional.of(selvi));
             givenCategory(6L, "Çalılar", true);
             when(productTypeRepository.searchByCategoryAndNamePattern(eq(6L), anyString()))
@@ -416,13 +416,13 @@ class StockServiceImplTest {
     }
 
     private void givenCategory(Long id, String name, boolean active) {
-        CategoryTypeEntity c = category(id, name, active);
+        ProductCategoryEntity c = category(id, name, active);
         categories.add(c);
         when(categoryRepository.findNotDeletedById(id)).thenReturn(Optional.of(c));
     }
 
-    static CategoryTypeEntity category(Long id, String name, boolean active) {
-        CategoryTypeEntity c = new CategoryTypeEntity();
+    static ProductCategoryEntity category(Long id, String name, boolean active) {
+        ProductCategoryEntity c = new ProductCategoryEntity();
         c.setId(id);
         c.setName(name);
         c.setIsActive(active);
@@ -430,11 +430,13 @@ class StockServiceImplTest {
         return c;
     }
 
-    static ProductTypeEntity product(Long id, String name, Long categoryId, int min, boolean active) {
-        ProductTypeEntity p = new ProductTypeEntity();
+    static ProductEntity product(Long id, String name, Long categoryId, int min, boolean active) {
+        ProductEntity p = new ProductEntity();
         p.setId(id);
         p.setName(name);
-        p.setCategoryId(categoryId);
+        ProductCategoryEntity cat = new ProductCategoryEntity();
+        cat.setId(categoryId);
+        p.setCategory(cat);
         p.setUnitId(DEFAULT_UNIT_ID);
         p.setMinStockLevel(min);
         p.setIsActive(active);
