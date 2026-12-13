@@ -24,4 +24,6 @@ public class ProjectDto {
     private ProjectStatus status;
     private Long assignedUserId;
     private String assignedUserEmail;
+    private String assignedUserFullName;
+
 }

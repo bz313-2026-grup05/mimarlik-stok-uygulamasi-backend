@@ -24,6 +24,7 @@ public class ProjectConverter {
                 .status(project.getStatus())
                 .assignedUserId(assignedUser == null ? null : assignedUser.getId())
                 .assignedUserEmail(assignedUser == null ? null : assignedUser.getEmail())
+                .assignedUserFullName(assignedUser == null ? null : assignedUser.getFullName())
                 .build();
     }
 

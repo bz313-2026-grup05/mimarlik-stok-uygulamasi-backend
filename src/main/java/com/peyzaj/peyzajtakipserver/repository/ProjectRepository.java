@@ -8,6 +8,8 @@ import org.springframework.stereotype.Repository;
 
 import java.util.List;
 import java.util.Optional;
+import java.time.LocalDateTime;
+
 
 @Repository
 public interface ProjectRepository extends JpaRepository<ProjectEntity, Long> {
@@ -23,4 +25,16 @@ public interface ProjectRepository extends JpaRepository<ProjectEntity, Long> {
 
     @EntityGraph(attributePaths = "assignedUser")
     List<ProjectEntity> findAllByAssignedUser_IdAndIsDeletedFalseOrderByScheduledDateTimeAsc(Long assignedUserId);
+
+    @EntityGraph(attributePaths = "assignedUser")
+    List<ProjectEntity> findAllByScheduledDateTimeBetweenAndIsDeletedFalseOrderByScheduledDateTimeAsc(
+            LocalDateTime start, LocalDateTime end);
+
+    @EntityGraph(attributePaths = "assignedUser")
+    List<ProjectEntity> findAllByScheduledDateTimeAfterAndStatusNotAndIsDeletedFalseOrderByScheduledDateTimeAsc(
+            LocalDateTime dateTime, ProjectStatus status);
+
+    long countByScheduledDateTimeBetweenAndStatusNotAndIsDeletedFalse(
+            LocalDateTime start, LocalDateTime end, ProjectStatus status);
+
 }

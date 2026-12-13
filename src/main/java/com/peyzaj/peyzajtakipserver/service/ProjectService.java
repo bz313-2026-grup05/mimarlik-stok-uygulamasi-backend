@@ -1,6 +1,7 @@
 package com.peyzaj.peyzajtakipserver.service;
 
 import com.peyzaj.peyzajtakipserver.Dtos.ProjectDto;
+import com.peyzaj.peyzajtakipserver.Dtos.ProjectSummaryDto;
 import com.peyzaj.peyzajtakipserver.enums.ProjectStatus;
 
 import java.util.List;
@@ -13,5 +14,10 @@ public interface ProjectService {
     List<ProjectDto> getAllByAssignedUserId(Long assignedUserId);
     ProjectDto update(Long id, ProjectDto projectDto);
     ProjectDto updateStatus(Long id, ProjectStatus status);
+    ProjectSummaryDto getSummary();
+    List<ProjectDto> getToday();
+    List<ProjectDto> getUpcoming();
+    List<ProjectDto> getCompleted();
+
     void delete(Long id);
 }
