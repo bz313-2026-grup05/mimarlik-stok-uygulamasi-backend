@@ -1,7 +1,7 @@
 package com.peyzaj.peyzajtakipserver.service.Impl;
 
 import com.peyzaj.peyzajtakipserver.entity.NotificationEntity;
-import com.peyzaj.peyzajtakipserver.entity.ProductTypeEntity;
+import com.peyzaj.peyzajtakipserver.entity.ProductEntity;
 import com.peyzaj.peyzajtakipserver.enums.NotificationType;
 import com.peyzaj.peyzajtakipserver.enums.StockStatus;
 import com.peyzaj.peyzajtakipserver.repository.CategoryTypeRepository;
@@ -47,7 +47,7 @@ public class StockAlertNotifier {
      * @return oluşturulan bildirim sayısı
      */
     @Transactional(propagation = Propagation.MANDATORY)
-    public int onStockStatusChanged(ProductTypeEntity product, BigDecimal quantity,
+    public int onStockStatusChanged(ProductEntity product, BigDecimal quantity,
                                     StockStatus before, StockStatus after) {
         if (!shouldNotify(product, before, after)) {
             return 0;
@@ -68,7 +68,7 @@ public class StockAlertNotifier {
             n.setType(NotificationType.STOCK_LOW);
             n.setTitle(title);
             n.setMessage(message);
-            n.setProductTypeId(product.getId());
+            n.setProductId(product.getId());
             n.setIsRead(false);
             return n;
         }).toList();
@@ -76,7 +76,7 @@ public class StockAlertNotifier {
         return notifications.size();
     }
 
-    static boolean shouldNotify(ProductTypeEntity product, StockStatus before, StockStatus after) {
+    static boolean shouldNotify(ProductEntity product, StockStatus before, StockStatus after) {
         if (after == null || !after.isAlert() || !Boolean.TRUE.equals(product.getIsActive())) {
             return false;
         }
@@ -86,8 +86,8 @@ public class StockAlertNotifier {
         return before == StockStatus.KRITIK && after == StockStatus.STOKTA_YOK;
     }
 
-    private String buildMessage(ProductTypeEntity product, BigDecimal quantity, StockStatus status) {
-        String category = categoryRepository.findById(product.getCategoryId())
+    private String buildMessage(ProductEntity product, BigDecimal quantity, StockStatus status) {
+        String category = categoryRepository.findById(product.getCategory().getId())
                 .map(c -> " (" + c.getName() + ")").orElse("");
         String qty = quantity == null ? "0" : plain(quantity);
         String text = status == StockStatus.STOKTA_YOK

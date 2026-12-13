@@ -47,7 +47,7 @@ public class StockNotificationServiceImpl implements StockNotificationService {
                 .filter(n -> !Boolean.TRUE.equals(unreadOnly) || !Boolean.TRUE.equals(n.getIsRead()))
                 .toList();
         Map<Long, StockResponseDto> stocks = stockService.findByIds(
-                notifications.stream().map(NotificationEntity::getProductTypeId).filter(Objects::nonNull)
+                notifications.stream().map(NotificationEntity::getProductId).filter(Objects::nonNull)
                         .distinct().toList());
 
         Comparator<NotificationEntity> byDate = Comparator
@@ -55,11 +55,11 @@ public class StockNotificationServiceImpl implements StockNotificationService {
                 .thenComparing(NotificationEntity::getId, Comparator.nullsFirst(Comparator.naturalOrder()));
 
         return notifications.stream()
-                .filter(n -> stocks.containsKey(n.getProductTypeId()))
-                .filter(n -> categoryId == null || categoryId.equals(stocks.get(n.getProductTypeId()).getCategoryId()))
-                .filter(n -> TextSearchUtil.containsIgnoringTurkish(stocks.get(n.getProductTypeId()).getName(), name))
+                .filter(n -> stocks.containsKey(n.getProductId()))
+                .filter(n -> categoryId == null || categoryId.equals(stocks.get(n.getProductId()).getCategoryId()))
+                .filter(n -> TextSearchUtil.containsIgnoringTurkish(stocks.get(n.getProductId()).getName(), name))
                 .sorted(ascending ? byDate : byDate.reversed())
-                .map(n -> toDto(n, stocks.get(n.getProductTypeId())))
+                .map(n -> toDto(n, stocks.get(n.getProductId())))
                 .toList();
     }
 
@@ -125,8 +125,8 @@ public class StockNotificationServiceImpl implements StockNotificationService {
     }
 
     private StockResponseDto findStock(NotificationEntity n) {
-        StockResponseDto stock = n.getProductTypeId() == null ? null
-                : stockService.findByIds(List.of(n.getProductTypeId())).get(n.getProductTypeId());
+        StockResponseDto stock = n.getProductId() == null ? null
+                : stockService.findByIds(List.of(n.getProductId())).get(n.getProductId());
         if (stock == null) {
             throw notFound(n.getId());
         }

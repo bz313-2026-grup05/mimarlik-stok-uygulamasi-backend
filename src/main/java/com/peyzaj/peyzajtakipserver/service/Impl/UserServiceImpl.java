@@ -83,6 +83,9 @@ public class UserServiceImpl implements UserService {
         if (request == null) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Kullanıcı bilgileri boş olamaz.");
         }
+        if (request.getFullName() == null || request.getFullName().isBlank()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Ad soyad zorunludur.");
+        }
         if (request.getEmail() == null || request.getEmail().isBlank()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "E-posta zorunludur.");
         }

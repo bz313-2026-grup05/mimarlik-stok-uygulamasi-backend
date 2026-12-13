@@ -1,7 +1,7 @@
 package com.peyzaj.peyzajtakipserver.service.Impl;
 
 import com.peyzaj.peyzajtakipserver.entity.NotificationEntity;
-import com.peyzaj.peyzajtakipserver.entity.ProductTypeEntity;
+import com.peyzaj.peyzajtakipserver.entity.ProductEntity;
 import com.peyzaj.peyzajtakipserver.enums.NotificationType;
 import com.peyzaj.peyzajtakipserver.enums.StockStatus;
 import com.peyzaj.peyzajtakipserver.repository.CategoryTypeRepository;
@@ -40,7 +40,7 @@ class StockAlertNotifierTest {
     private CategoryTypeRepository categoryRepository;
 
     private StockAlertNotifier notifier;
-    private ProductTypeEntity selvi;
+    private ProductEntity selvi;
 
     @BeforeEach
     void setUp() {
@@ -74,7 +74,7 @@ class StockAlertNotifierTest {
 
     @Test
     void pasifUrunIcinBildirimOlusmaz() {
-        ProductTypeEntity pasif = product(8L, "Defne", 5L, 10, false);
+        ProductEntity pasif = product(8L, "Defne", 5L, 10, false);
         assertThat(notifier.onStockStatusChanged(pasif, BigDecimal.ONE, StockStatus.YETERLI, StockStatus.KRITIK)).isZero();
         verifyNoInteractions(notificationRepository);
     }
@@ -91,7 +91,7 @@ class StockAlertNotifierTest {
         NotificationEntity n = captor.getValue().get(0);
         assertThat(n.getType()).isEqualTo(NotificationType.STOCK_LOW);
         assertThat(n.getTitle()).isEqualTo(StockAlertNotifier.TITLE_CRITICAL);
-        assertThat(n.getProductTypeId()).isEqualTo(7L);
+        assertThat(n.getProductId()).isEqualTo(7L);
         assertThat(n.getIsRead()).isFalse();
         assertThat(n.getMessage()).isEqualTo("Selvi (Ağaçlar) kritik seviyede: 3 / 10 kaldı.");
     }

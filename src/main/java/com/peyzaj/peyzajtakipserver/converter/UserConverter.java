@@ -14,6 +14,7 @@ public class UserConverter {
         if (user == null) return null;
         return UserDto.builder()
                 .id(user.getId())
+                .fullName(user.getFullName())
                 .email(user.getEmail())
                 .role(user.getRole())
                 .build();
@@ -30,6 +31,7 @@ public class UserConverter {
     }
 
     public void updateEntity(User user, UserRequestDto request) {
+        user.setFullName(request.getFullName().trim());
         user.setEmail(request.getEmail().trim());
         user.setRole(request.getRole());
     }

@@ -1,5 +1,6 @@
 package com.peyzaj.peyzajtakipserver.entity;
 
+import com.peyzaj.peyzajtakipserver.enums.FontSize;
 import com.peyzaj.peyzajtakipserver.enums.Role;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -30,6 +31,9 @@ public class User implements UserDetails {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    @Column(name = "full_name", nullable = false)
+    private String fullName;
+
     @Column(nullable = false, unique = true)
     private String email;
 
@@ -39,6 +43,16 @@ public class User implements UserDetails {
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     private Role role;
+
+    @Column(name = "dark_theme_enabled", nullable = false)
+    private Boolean darkThemeEnabled = false;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "font_size", nullable = false, length = 20)
+    private FontSize fontSize = FontSize.NORMAL;
+
+    @Column(name = "critical_stock_badge_enabled", nullable = false)
+    private Boolean criticalStockBadgeEnabled = true;
 
     @Override
     public Collection<? extends GrantedAuthority> getAuthorities() {

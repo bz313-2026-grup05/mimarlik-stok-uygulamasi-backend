@@ -4,6 +4,7 @@ import com.peyzaj.peyzajtakipserver.Dtos.AuthResponseDto;
 import com.peyzaj.peyzajtakipserver.Dtos.LoginRequestDto;
 import com.peyzaj.peyzajtakipserver.Dtos.RegisterRequestDto;
 import com.peyzaj.peyzajtakipserver.service.AuthService;
+import jakarta.validation.Valid;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -20,9 +21,8 @@ public class AuthController {
     }
 
     @PostMapping("/login")
-    public AuthResponseDto login(@RequestBody LoginRequestDto loginRequestDto) {
-        // ...
-        return null;
+    public AuthResponseDto login(@Valid @RequestBody LoginRequestDto loginRequestDto) {
+        return authService.login(loginRequestDto);
     }
 
     @PostMapping("/register")
