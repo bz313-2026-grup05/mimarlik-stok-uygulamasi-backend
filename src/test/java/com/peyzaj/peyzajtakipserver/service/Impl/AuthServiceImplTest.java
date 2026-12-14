@@ -108,6 +108,20 @@ class AuthServiceImplTest {
         assertThat(response.getUser().getRole()).isEqualTo(Role.STAFF);
     }
 
+    @Test
+    void rolGonderilmedenGirisYapilabilir() {
+        User admin = user(1L, "Mert", "admin@makpeyzaj.com", Role.ADMIN);
+        givenAuthenticatedAs(admin);
+        when(jwtService.generateToken(admin)).thenReturn("jwt-token");
+        UserDto dto = UserDto.builder().id(1L).fullName("Mert").email("admin@makpeyzaj.com").role(Role.ADMIN).build();
+        when(userConverter.toDto(admin)).thenReturn(dto);
+
+        AuthResponseDto response = service.login(login("admin@makpeyzaj.com", "admin123", null));
+
+        assertThat(response.getToken()).isEqualTo("jwt-token");
+        assertThat(response.getUser()).isEqualTo(dto);
+    }
+
     // ------------------------------------------------------------------ yardımcılar
 
     private void givenAuthenticatedAs(User user) {

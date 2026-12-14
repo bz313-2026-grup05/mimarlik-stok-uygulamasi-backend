@@ -8,6 +8,7 @@ import com.peyzaj.peyzajtakipserver.entity.User;
 import com.peyzaj.peyzajtakipserver.enums.Role;
 import com.peyzaj.peyzajtakipserver.repository.UserRepository;
 import com.peyzaj.peyzajtakipserver.service.UserService;
+import com.peyzaj.peyzajtakipserver.util.CurrentUser;
 import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
@@ -78,8 +79,22 @@ public class UserServiceImpl implements UserService {
 
     @Override
     @Transactional
+    public void updatePassword(Long id, String password) {
+        if (password == null || password.isBlank() || password.length() < 4) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Parola en az 4 karakter olmalıdır.");
+        }
+        User user = findUser(id);
+        user.setPassword(passwordEncoder.encode(password));
+        userRepository.save(user);
+    }
+
+    @Override
+    @Transactional
     public void delete(Long id) {
         User user = findUser(id);
+        if (CurrentUser.id().filter(currentId -> currentId.equals(user.getId())).isPresent()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Kendi hesabınızı silemezsiniz.");
+        }
         try {
             userRepository.delete(user);
             userRepository.flush();

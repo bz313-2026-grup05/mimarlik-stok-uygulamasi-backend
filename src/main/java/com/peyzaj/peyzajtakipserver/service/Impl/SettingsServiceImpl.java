@@ -45,6 +45,7 @@ public class SettingsServiceImpl implements SettingsService {
     }
 
     @Override
+    @Transactional
     public StockDefaultsResponseDto getStockDefaults() {
         return toDto(findOrCreateAppSettings());
     }
