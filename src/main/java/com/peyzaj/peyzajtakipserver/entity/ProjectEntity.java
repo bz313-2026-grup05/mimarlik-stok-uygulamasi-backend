@@ -1,5 +1,6 @@
 package com.peyzaj.peyzajtakipserver.entity;
 
+import com.peyzaj.peyzajtakipserver.enums.ProjectPeriod;
 import com.peyzaj.peyzajtakipserver.enums.ProjectStatus;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -14,12 +15,9 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 
-/**
- * Peyzaj şirketinin bakımını üstlendiği proje/saha kaydı (ör. Yıldız Sitesi - Çim biçme).
- * Her proje bir çalışana (User) atanır ve planlanan tarihte gerçekleştirilir.
- */
 @NoArgsConstructor
 @AllArgsConstructor
 @Getter
@@ -43,12 +41,28 @@ public class ProjectEntity extends BaseEntity {
     @Column(name = "completed_date_time")
     private LocalDateTime completedDateTime;
 
+    @Column(name = "last_completed_date_time")
+    private LocalDateTime lastCompletedDateTime;
+
     @Enumerated(EnumType.STRING)
     @Column(name = "status", nullable = false, length = 20)
     private ProjectStatus status = ProjectStatus.PLANNED;
 
-    // Projeye/bakıma atanan çalışan
+    @Enumerated(EnumType.STRING)
+    @Column(name = "period", nullable = false, length = 20)
+    private ProjectPeriod period = ProjectPeriod.NONE;
+
+    @Column(name = "period_end_date")
+    private LocalDate periodEndDate;
+
+    @Column(name = "parent_project_id")
+    private Long parentProjectId;
+
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "assigned_user_id", nullable = false)
     private User assignedUser;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "product_id")
+    private ProductEntity product;
 }

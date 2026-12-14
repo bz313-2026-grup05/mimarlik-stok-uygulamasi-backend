@@ -12,12 +12,13 @@ public interface ProjectService {
     List<ProjectDto> getAll();
     List<ProjectDto> getAllByStatus(ProjectStatus status);
     List<ProjectDto> getAllByAssignedUserId(Long assignedUserId);
-    ProjectDto update(Long id, ProjectDto projectDto);
-    ProjectDto updateStatus(Long id, ProjectStatus status);
+    List<ProjectDto> getAllByProductId(Long productId);
     ProjectSummaryDto getSummary();
     List<ProjectDto> getToday();
     List<ProjectDto> getUpcoming();
     List<ProjectDto> getCompleted();
-
+    ProjectDto update(Long id, ProjectDto projectDto);
+    ProjectDto updateStatus(Long id, ProjectStatus status);
+    ProjectDto stopPeriod(Long id);
     void delete(Long id);
 }
