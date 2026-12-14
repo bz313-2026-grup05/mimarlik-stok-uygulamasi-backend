@@ -12,5 +12,6 @@ public interface UserService {
     List<UserDto> getAll();
     UserSummaryDto getSummary();
     UserDto update(Long id, UserRequestDto request);
+    void updatePassword(Long id, String password);
     void delete(Long id);
 }

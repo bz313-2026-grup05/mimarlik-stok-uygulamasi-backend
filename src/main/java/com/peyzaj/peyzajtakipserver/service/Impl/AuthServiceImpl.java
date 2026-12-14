@@ -27,9 +27,9 @@ public class AuthServiceImpl implements AuthService {
     public AuthResponseDto login(LoginRequestDto loginRequestDto) {
         Authentication authentication;
         try {
+            String email = loginRequestDto.getEmail() == null ? "" : loginRequestDto.getEmail().trim();
             authentication = authenticationManager.authenticate(
-                    new UsernamePasswordAuthenticationToken(
-                            loginRequestDto.getEmail(), loginRequestDto.getPassword())
+                    new UsernamePasswordAuthenticationToken(email, loginRequestDto.getPassword())
             );
         } catch (BadCredentialsException e) {
             throw new BadRequestException("Kullanıcı adı veya şifre hatalı.");
@@ -37,7 +37,7 @@ public class AuthServiceImpl implements AuthService {
 
         User user = (User) authentication.getPrincipal();
 
-        if (user.getRole() != loginRequestDto.getRole()) {
+        if (loginRequestDto.getRole() != null && user.getRole() != loginRequestDto.getRole()) {
             throw new BadRequestException("Bu hesap seçilen rolle giriş yapamaz.");
         }
 

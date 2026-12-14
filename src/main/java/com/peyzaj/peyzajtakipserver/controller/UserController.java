@@ -1,9 +1,11 @@
 package com.peyzaj.peyzajtakipserver.controller;
 
 import com.peyzaj.peyzajtakipserver.Dtos.UserDto;
+import com.peyzaj.peyzajtakipserver.Dtos.UserPasswordUpdateDto;
 import com.peyzaj.peyzajtakipserver.Dtos.UserRequestDto;
 import com.peyzaj.peyzajtakipserver.Dtos.UserSummaryDto;
 import com.peyzaj.peyzajtakipserver.service.UserService;
+import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -56,6 +58,13 @@ public class UserController {
     @PutMapping("/{id}")
     public UserDto update(@PathVariable Long id, @RequestBody UserRequestDto request) {
         return userService.update(id, request);
+    }
+
+    /** Yönetici tarafından çalışanın şifresini değiştirme. */
+    @PutMapping("/{id}/password")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void updatePassword(@PathVariable Long id, @Valid @RequestBody UserPasswordUpdateDto request) {
+        userService.updatePassword(id, request.getPassword());
     }
 
     @DeleteMapping("/{id}")
