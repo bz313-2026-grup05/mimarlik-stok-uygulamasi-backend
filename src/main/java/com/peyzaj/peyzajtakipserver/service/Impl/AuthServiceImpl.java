@@ -12,6 +12,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Service;
 
@@ -22,6 +23,9 @@ public class AuthServiceImpl implements AuthService {
     private final AuthenticationManager authenticationManager;
     private final JwtService jwtService;
     private final UserConverter userConverter;
+
+    @Value("${jwt.remember-me-expiration-ms}")
+    private long rememberMeExpirationMs;
 
     @Override
     public AuthResponseDto login(LoginRequestDto loginRequestDto) {
@@ -41,7 +45,9 @@ public class AuthServiceImpl implements AuthService {
             throw new BadRequestException("Bu hesap seçilen rolle giriş yapamaz.");
         }
 
-        String token = jwtService.generateToken(user);
+        String token = loginRequestDto.isRememberMe()
+                ? jwtService.generateToken(user, rememberMeExpirationMs)
+                : jwtService.generateToken(user);
         return AuthResponseDto.builder()
                 .token(token)
                 .user(userConverter.toDto(user))

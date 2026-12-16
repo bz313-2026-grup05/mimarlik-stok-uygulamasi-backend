@@ -23,8 +23,12 @@ public class JwtService {
     }
 
     public String generateToken(UserDetails userDetails) {
+        return generateToken(userDetails, expirationMs);
+    }
+
+    public String generateToken(UserDetails userDetails, long customExpirationMs) {
         Date now = new Date();
-        Date expiry = new Date(now.getTime() + expirationMs);
+        Date expiry = new Date(now.getTime() + customExpirationMs);
 
         return Jwts.builder()
                 .subject(userDetails.getUsername())

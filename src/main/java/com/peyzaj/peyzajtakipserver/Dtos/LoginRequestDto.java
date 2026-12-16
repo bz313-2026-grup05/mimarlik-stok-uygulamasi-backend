@@ -17,4 +17,7 @@ public class LoginRequestDto {
     private String password;
 
     private Role role;
+
+    /** true ise uzun ömürlü (kalıcı) token üretilir; gönderilmezse false kabul edilir. */
+    private boolean rememberMe;
 }
