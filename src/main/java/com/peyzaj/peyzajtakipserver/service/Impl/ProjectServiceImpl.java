@@ -4,16 +4,20 @@ import com.peyzaj.peyzajtakipserver.Dtos.NotificationDto;
 import com.peyzaj.peyzajtakipserver.Dtos.ProjectDto;
 import com.peyzaj.peyzajtakipserver.Dtos.ProjectSummaryDto;
 import com.peyzaj.peyzajtakipserver.converter.ProjectConverter;
+import com.peyzaj.peyzajtakipserver.entity.ProductEntity;
 import com.peyzaj.peyzajtakipserver.entity.ProjectEntity;
 import com.peyzaj.peyzajtakipserver.entity.User;
 import com.peyzaj.peyzajtakipserver.enums.NotificationType;
+import com.peyzaj.peyzajtakipserver.enums.ProjectPeriod;
 import com.peyzaj.peyzajtakipserver.enums.ProjectStatus;
+import com.peyzaj.peyzajtakipserver.repository.ProductRepository;
 import com.peyzaj.peyzajtakipserver.repository.ProjectRepository;
 import com.peyzaj.peyzajtakipserver.repository.UserRepository;
 import com.peyzaj.peyzajtakipserver.service.NotificationService;
 import com.peyzaj.peyzajtakipserver.service.ProjectService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
@@ -36,6 +40,7 @@ public class ProjectServiceImpl implements ProjectService {
 
     private final ProjectRepository projectRepository;
     private final UserRepository userRepository;
+    private final ProductRepository productRepository;
     private final ProjectConverter projectConverter;
     private final NotificationService notificationService;
 
@@ -44,10 +49,15 @@ public class ProjectServiceImpl implements ProjectService {
     public ProjectDto create(ProjectDto dto) {
         validate(dto);
         User assignedUser = findUser(dto.getAssignedUserId());
-        ProjectEntity project = projectConverter.toEntity(dto, assignedUser);
+        ProductEntity product = findProduct(dto.getProductId());
+        ProjectEntity project = projectConverter.toEntity(dto, assignedUser, product);
         applyCompletedDateTime(project);
         ProjectEntity saved = projectRepository.save(project);
         notifyAssignment(saved, "Yeni bakım planlandı");
+
+        if (saved.getStatus() == ProjectStatus.COMPLETED) {
+            scheduleNextOccurrenceIfNeeded(saved);
+        }
         return projectConverter.toDto(saved);
     }
 
@@ -75,6 +85,16 @@ public class ProjectServiceImpl implements ProjectService {
         findUser(assignedUserId);
         return projectConverter.toDtoList(
                 projectRepository.findAllByAssignedUser_IdAndIsDeletedFalseOrderByScheduledDateTimeAsc(assignedUserId));
+    }
+
+    @Override
+    public List<ProjectDto> getAllByProductId(Long productId) {
+        if (productId == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Ürün id (productId) zorunludur.");
+        }
+        findProduct(productId);
+        return projectConverter.toDtoList(
+                projectRepository.findAllByProduct_IdAndIsDeletedFalseOrderByScheduledDateTimeAsc(productId));
     }
 
     @Override
@@ -132,14 +152,19 @@ public class ProjectServiceImpl implements ProjectService {
     public ProjectDto update(Long id, ProjectDto dto) {
         validate(dto);
         ProjectEntity project = findProject(id);
+        boolean wasCompleted = project.getStatus() == ProjectStatus.COMPLETED;
         Long oldAssignedUserId = project.getAssignedUser() == null ? null : project.getAssignedUser().getId();
 
         User assignedUser = findUser(dto.getAssignedUserId());
-        projectConverter.updateEntity(project, dto, assignedUser);
+        ProductEntity product = findProduct(dto.getProductId());
+        projectConverter.updateEntity(project, dto, assignedUser, product);
         applyCompletedDateTime(project);
 
         if (!Objects.equals(oldAssignedUserId, assignedUser.getId())) {
             notifyAssignment(project, "Bakım size atandı");
+        }
+        if (!wasCompleted && project.getStatus() == ProjectStatus.COMPLETED) {
+            scheduleNextOccurrenceIfNeeded(project);
         }
         return projectConverter.toDto(project);
     }
@@ -151,8 +176,23 @@ public class ProjectServiceImpl implements ProjectService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Durum (status) zorunludur.");
         }
         ProjectEntity project = findProject(id);
+        boolean wasCompleted = project.getStatus() == ProjectStatus.COMPLETED;
+
         project.setStatus(status);
         applyCompletedDateTime(project);
+
+        if (!wasCompleted && status == ProjectStatus.COMPLETED) {
+            scheduleNextOccurrenceIfNeeded(project);
+        }
+        return projectConverter.toDto(project);
+    }
+
+    @Override
+    @Transactional
+    public ProjectDto stopPeriod(Long id) {
+        ProjectEntity project = findProject(id);
+        project.setPeriod(ProjectPeriod.NONE);
+        project.setPeriodEndDate(null);
         return projectConverter.toDto(project);
     }
 
@@ -162,7 +202,58 @@ public class ProjectServiceImpl implements ProjectService {
         findProject(id).setIsDeleted(true);
     }
 
+    @Scheduled(fixedDelay = 300000)
+    @Transactional
+    public void completePastScheduledMaintenances() {
+        LocalDateTime startOfToday = LocalDate.now().atStartOfDay();
+        List<ProjectEntity> overdueProjects = projectRepository
+                .findAllByScheduledDateTimeBeforeAndStatusNotAndIsDeletedFalse(
+                        startOfToday, ProjectStatus.COMPLETED);
+
+        for (ProjectEntity project : overdueProjects) {
+            project.setStatus(ProjectStatus.COMPLETED);
+            applyCompletedDateTime(project);
+            scheduleNextOccurrenceIfNeeded(project);
+        }
+    }
+
     // ---------- yardımcı metotlar ----------
+
+    private void scheduleNextOccurrenceIfNeeded(ProjectEntity completedProject) {
+        ProjectPeriod period = completedProject.getPeriod();
+        if (period == null || period == ProjectPeriod.NONE) {
+            return;
+        }
+
+        LocalDateTime nextScheduled = period.nextDateTime(completedProject.getScheduledDateTime());
+        if (nextScheduled == null) {
+            return;
+        }
+
+        if (completedProject.getPeriodEndDate() != null
+                && nextScheduled.toLocalDate().isAfter(completedProject.getPeriodEndDate())) {
+            return;
+        }
+
+        ProjectEntity nextProject = new ProjectEntity();
+        nextProject.setName(completedProject.getName());
+        nextProject.setDescription(completedProject.getDescription());
+        nextProject.setAddress(completedProject.getAddress());
+        nextProject.setScheduledDateTime(nextScheduled);
+        nextProject.setLastCompletedDateTime(completedProject.getCompletedDateTime());
+        nextProject.setStatus(ProjectStatus.PLANNED);
+        nextProject.setPeriod(period);
+        nextProject.setPeriodEndDate(completedProject.getPeriodEndDate());
+        nextProject.setParentProjectId(
+                completedProject.getParentProjectId() != null
+                        ? completedProject.getParentProjectId()
+                        : completedProject.getId());
+        nextProject.setAssignedUser(completedProject.getAssignedUser());
+        nextProject.setProduct(completedProject.getProduct());
+
+        ProjectEntity savedNext = projectRepository.save(nextProject);
+        notifyAssignment(savedNext, "Periyodik bakım planlandı");
+    }
 
     private ProjectEntity findProject(Long id) {
         if (id == null) {
@@ -181,7 +272,15 @@ public class ProjectServiceImpl implements ProjectService {
                         HttpStatus.NOT_FOUND, "Çalışan bulunamadı. id: " + userId));
     }
 
-    // Durum COMPLETED olduğunda tamamlanma tarihi otomatik set edilir, değilse temizlenir.
+    private ProductEntity findProduct(Long productId) {
+        if (productId == null) {
+            return null;
+        }
+        return productRepository.findByIdAndIsDeletedFalse(productId)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND, "Ürün bulunamadı. id: " + productId));
+    }
+
     private void applyCompletedDateTime(ProjectEntity project) {
         if (project.getStatus() == ProjectStatus.COMPLETED) {
             if (project.getCompletedDateTime() == null) {
@@ -192,7 +291,6 @@ public class ProjectServiceImpl implements ProjectService {
         }
     }
 
-    // Projeye atanan çalışana MAINTENANCE_TIME bildirimi gönderir (yeni planlama / yeniden atama).
     private void notifyAssignment(ProjectEntity project, String title) {
         NotificationDto notificationDto = NotificationDto.builder()
                 .userId(project.getAssignedUser().getId())
@@ -205,7 +303,8 @@ public class ProjectServiceImpl implements ProjectService {
     }
 
     private String buildNotificationMessage(ProjectEntity project) {
-        String base = project.getName() + " - " + project.getScheduledDateTime();
+        String productPart = project.getProduct() != null ? " [" + project.getProduct().getName() + "]" : "";
+        String base = project.getName() + productPart + " - " + project.getScheduledDateTime();
         return project.getDescription() == null || project.getDescription().isBlank()
                 ? base
                 : base + " (" + project.getDescription() + ")";
@@ -224,6 +323,11 @@ public class ProjectServiceImpl implements ProjectService {
         }
         if (dto.getScheduledDateTime() == null) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Planlanan tarih (scheduledDateTime) zorunludur.");
+        }
+        if (dto.getPeriodEndDate() != null
+                && dto.getPeriodEndDate().isBefore(dto.getScheduledDateTime().toLocalDate())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Periyot bitiş tarihi planlanan tarihten önce olamaz.");
         }
         if (dto.getAssignedUserId() == null) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Atanan çalışan id (assignedUserId) zorunludur.");

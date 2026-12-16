@@ -54,16 +54,20 @@ public class ProjectController {
         return projectService.getCompleted();
     }
 
-    /** Tüm bakımlar veya isteğe bağlı status / assignedUserId filtresi. */
+    /** Tüm bakımlar veya isteğe bağlı status / assignedUserId / productId filtresi. */
     @GetMapping
     public List<ProjectDto> getAll(
             @RequestParam(required = false) ProjectStatus status,
-            @RequestParam(required = false) Long assignedUserId) {
+            @RequestParam(required = false) Long assignedUserId,
+            @RequestParam(required = false) Long productId) {
         if (status != null) {
             return projectService.getAllByStatus(status);
         }
         if (assignedUserId != null) {
             return projectService.getAllByAssignedUserId(assignedUserId);
+        }
+        if (productId != null) {
+            return projectService.getAllByProductId(productId);
         }
         return projectService.getAll();
     }
@@ -73,7 +77,7 @@ public class ProjectController {
         return projectService.getById(id);
     }
 
-    /** "+ Bakım ekle" butonu: sadece Admin. */
+    /** "+ Bakım ekle" butonu: sadece Admin (periyodik veya tek seferlik). */
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     @PreAuthorize("hasRole('ADMIN')")
@@ -87,10 +91,18 @@ public class ProjectController {
         return projectService.update(id, projectDto);
     }
 
-    /** Bakım durumunu güncelleme (ör. IN_PROGRESS, COMPLETED). */
+    /** Bakım durumunu güncelleme: sadece Admin. */
     @PatchMapping("/{id}/status")
+    @PreAuthorize("hasRole('ADMIN')")
     public ProjectDto updateStatus(@PathVariable Long id, @RequestParam ProjectStatus status) {
         return projectService.updateStatus(id, status);
+    }
+
+    /** Periyodik tekrarlamayı durdurma: sadece Admin. */
+    @PatchMapping("/{id}/stop-period")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ProjectDto stopPeriod(@PathVariable Long id) {
+        return projectService.stopPeriod(id);
     }
 
     @DeleteMapping("/{id}")
