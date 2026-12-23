@@ -51,4 +51,7 @@ public class StockRequestDto {
     private BigDecimal quantity;
 
     private Boolean isActive;
+
+    /** Kullanıcının ekranda gördüğü miktar (opsiyonel). Sunucudaki miktar farklıysa işlem 409 ile reddedilir. */
+    private BigDecimal expectedQuantity;
 }

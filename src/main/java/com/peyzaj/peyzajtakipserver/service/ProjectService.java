@@ -21,4 +21,6 @@ public interface ProjectService {
     ProjectDto updateStatus(Long id, ProjectStatus status);
     ProjectDto stopPeriod(Long id);
     void delete(Long id);
+
+    void notifyOverdue();
 }

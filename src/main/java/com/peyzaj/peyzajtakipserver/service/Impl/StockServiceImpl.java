@@ -177,6 +177,7 @@ public class StockServiceImpl implements StockService {
                 .orElseThrow(() -> notFound(id));
 
         BigDecimal currentQty = currentQuantity(id);
+        requireExpected(request.getExpectedQuantity(), currentQty);
         StockStatus before = Boolean.TRUE.equals(entity.getIsActive())
                 ? StockStatus.of(currentQty, entity.getMinStockLevel()) : null;
 
@@ -189,11 +190,15 @@ public class StockServiceImpl implements StockService {
 
         entity.setCategory(targetCategory);
         entity.setName(name);
-        entity.setDescription(trimToNull(request.getDescription()));
+        if (request.getDescription() != null) {
+            entity.setDescription(trimToNull(request.getDescription()));
+        }
         if (request.getUnitId() != null) {
             entity.setUnitId(request.getUnitId());
         }
-        entity.setImageUrl(trimToNull(request.getImageUrl()));
+        if (request.getImageUrl() != null) {
+            entity.setImageUrl(trimToNull(request.getImageUrl()));
+        }
         if (request.getMinStockLevel() != null) {
             entity.setMinStockLevel(request.getMinStockLevel());
         }
@@ -241,6 +246,7 @@ public class StockServiceImpl implements StockService {
         }
 
         BigDecimal current = currentQuantity(id);
+        requireExpected(request.getExpectedQuantity(), current);
         if (amount.signum() > 0) {
             addMovement(entity, StockMovementType.IN, amount, request.getReferenceNo(), request.getDescription());
         } else {
@@ -294,6 +300,13 @@ public class StockServiceImpl implements StockService {
                     .lastUpdateDateTime(p.getLastUpdateDateTime())
                     .build();
         }).toList();
+    }
+
+    private static void requireExpected(BigDecimal expected, BigDecimal current) {
+        if (expected != null && expected.compareTo(current) != 0) {
+            throw new ConflictException("Stok bu sırada değişti. Güncel miktar: " + normalize(current).toPlainString()
+                    + ". Kontrol edip tekrar deneyin.");
+        }
     }
 
     private BigDecimal currentQuantity(Long productTypeId) {

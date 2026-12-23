@@ -54,6 +54,10 @@ public class User implements UserDetails {
     @Column(name = "critical_stock_badge_enabled", nullable = false)
     private Boolean criticalStockBadgeEnabled = true;
 
+    /** Pasif kullanıcı giriş yapamaz ve göreve atanamaz; geçmiş kayıtları korunur. */
+    @Column(name = "is_active", nullable = false)
+    private Boolean isActive = true;
+
     @Override
     public Collection<? extends GrantedAuthority> getAuthorities() {
         return List.of(new SimpleGrantedAuthority("ROLE_" + role.name()));
@@ -81,6 +85,6 @@ public class User implements UserDetails {
 
     @Override
     public boolean isEnabled() {
-        return true;
+        return Boolean.TRUE.equals(isActive);
     }
 }

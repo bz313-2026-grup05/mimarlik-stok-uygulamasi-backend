@@ -13,5 +13,8 @@ public interface UserService {
     UserSummaryDto getSummary();
     UserDto update(Long id, UserRequestDto request);
     void updatePassword(Long id, String password);
+    /** Açık bakımı olan çalışan pasife alınamaz. */
+    UserDto setActive(Long id, boolean active);
+
     void delete(Long id);
 }

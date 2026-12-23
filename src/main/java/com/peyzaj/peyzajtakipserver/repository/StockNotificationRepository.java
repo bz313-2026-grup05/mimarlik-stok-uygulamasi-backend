@@ -35,7 +35,7 @@ public interface StockNotificationRepository extends JpaRepository<NotificationE
     List<Long> findUserIdsWithUnread(@Param("type") NotificationType type, @Param("productId") Long productId,
                                      @Param("title") String title);
 
-    /** Bildirim alıcıları: mevcut users tablosundaki tüm kullanıcılar (salt okuma). */
-    @Query("select u.id from User u")
+    /** Bildirim alıcıları: aktif kullanıcılar (salt okuma). */
+    @Query("select u.id from User u where u.isActive = true")
     List<Long> findAllUserIds();
 }

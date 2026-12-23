@@ -8,9 +8,10 @@ public enum ProjectPeriod {
     BIWEEKLY,   // 2 haftada bir
     MONTHLY,    // Aylık
     QUARTERLY,  // 3 aylık (mevsimlik)
-    YEARLY;     // Yıllık
+    YEARLY,     // Yıllık
+    CUSTOM;     // Özel: aralık ve birim bakım kaydında tutulur
 
-    public LocalDateTime nextDateTime(LocalDateTime current) {
+    public LocalDateTime nextDateTime(LocalDateTime current, Integer customInterval, PeriodUnit customUnit) {
         return switch (this) {
             case NONE -> null;
             case WEEKLY -> current.plusWeeks(1);
@@ -18,6 +19,7 @@ public enum ProjectPeriod {
             case MONTHLY -> current.plusMonths(1);
             case QUARTERLY -> current.plusMonths(3);
             case YEARLY -> current.plusYears(1);
+            case CUSTOM -> customUnit.addTo(current, customInterval);
         };
     }
 }

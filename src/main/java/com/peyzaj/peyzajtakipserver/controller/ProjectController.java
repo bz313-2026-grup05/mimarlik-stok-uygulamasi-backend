@@ -91,9 +91,8 @@ public class ProjectController {
         return projectService.update(id, projectDto);
     }
 
-    /** Bakım durumunu güncelleme: sadece Admin. */
+    /** Bakım durumunu güncelleme: Admin veya bakımın atandığı çalışan (serviste denetlenir). */
     @PatchMapping("/{id}/status")
-    @PreAuthorize("hasRole('ADMIN')")
     public ProjectDto updateStatus(@PathVariable Long id, @RequestParam ProjectStatus status) {
         return projectService.updateStatus(id, status);
     }

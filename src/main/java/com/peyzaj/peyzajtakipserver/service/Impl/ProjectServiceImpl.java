@@ -10,12 +10,15 @@ import com.peyzaj.peyzajtakipserver.entity.User;
 import com.peyzaj.peyzajtakipserver.enums.NotificationType;
 import com.peyzaj.peyzajtakipserver.enums.ProjectPeriod;
 import com.peyzaj.peyzajtakipserver.enums.ProjectStatus;
+import com.peyzaj.peyzajtakipserver.enums.Role;
 import com.peyzaj.peyzajtakipserver.repository.ProductRepository;
 import com.peyzaj.peyzajtakipserver.repository.ProjectRepository;
 import com.peyzaj.peyzajtakipserver.repository.UserRepository;
 import com.peyzaj.peyzajtakipserver.service.NotificationService;
 import com.peyzaj.peyzajtakipserver.service.ProjectService;
+import com.peyzaj.peyzajtakipserver.util.CurrentUser;
 import lombok.RequiredArgsConstructor;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.http.HttpStatus;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
@@ -26,6 +29,7 @@ import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
+import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Objects;
 
@@ -37,6 +41,8 @@ public class ProjectServiceImpl implements ProjectService {
     private static final int NAME_MAX_LENGTH = 200;
     private static final int DESCRIPTION_MAX_LENGTH = 1000;
     private static final int ADDRESS_MAX_LENGTH = 500;
+    private static final int PERIOD_INTERVAL_MAX = 365;
+    private static final DateTimeFormatter NOTIFICATION_DATE = DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm");
 
     private final ProjectRepository projectRepository;
     private final UserRepository userRepository;
@@ -49,6 +55,7 @@ public class ProjectServiceImpl implements ProjectService {
     public ProjectDto create(ProjectDto dto) {
         validate(dto);
         User assignedUser = findUser(dto.getAssignedUserId());
+        requireActive(assignedUser);
         ProductEntity product = findProduct(dto.getProductId());
         ProjectEntity project = projectConverter.toEntity(dto, assignedUser, product);
         applyCompletedDateTime(project);
@@ -151,15 +158,20 @@ public class ProjectServiceImpl implements ProjectService {
     @Transactional
     public ProjectDto update(Long id, ProjectDto dto) {
         validate(dto);
-        ProjectEntity project = findProject(id);
+        ProjectEntity project = lockProject(id);
         boolean wasCompleted = project.getStatus() == ProjectStatus.COMPLETED;
+        LocalDateTime oldScheduled = project.getScheduledDateTime();
         Long oldAssignedUserId = project.getAssignedUser() == null ? null : project.getAssignedUser().getId();
 
         User assignedUser = findUser(dto.getAssignedUserId());
+        requireActive(assignedUser);
         ProductEntity product = findProduct(dto.getProductId());
         projectConverter.updateEntity(project, dto, assignedUser, product);
         applyCompletedDateTime(project);
 
+        if (!oldScheduled.equals(project.getScheduledDateTime())) {
+            project.setOverdueNotifiedAt(null);
+        }
         if (!Objects.equals(oldAssignedUserId, assignedUser.getId())) {
             notifyAssignment(project, "Bakım size atandı");
         }
@@ -175,9 +187,9 @@ public class ProjectServiceImpl implements ProjectService {
         if (status == null) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Durum (status) zorunludur.");
         }
-        ProjectEntity project = findProject(id);
+        ProjectEntity project = lockProject(id);
         boolean wasCompleted = project.getStatus() == ProjectStatus.COMPLETED;
-
+        requireCanChangeStatus(project, wasCompleted);
         project.setStatus(status);
         applyCompletedDateTime(project);
 
@@ -192,6 +204,8 @@ public class ProjectServiceImpl implements ProjectService {
     public ProjectDto stopPeriod(Long id) {
         ProjectEntity project = findProject(id);
         project.setPeriod(ProjectPeriod.NONE);
+        project.setPeriodInterval(null);
+        project.setPeriodUnit(null);
         project.setPeriodEndDate(null);
         return projectConverter.toDto(project);
     }
@@ -202,18 +216,17 @@ public class ProjectServiceImpl implements ProjectService {
         findProject(id).setIsDeleted(true);
     }
 
-    @Scheduled(fixedDelay = 300000)
+    /** Günü geçen açık bakımlar tamamlanmış sayılmaz; görevliye bir kez "gecikti" bildirimi gider. */
+    @Scheduled(initialDelay = 60_000, fixedDelay = 3_600_000)
     @Transactional
-    public void completePastScheduledMaintenances() {
-        LocalDateTime startOfToday = LocalDate.now().atStartOfDay();
-        List<ProjectEntity> overdueProjects = projectRepository
-                .findAllByScheduledDateTimeBeforeAndStatusNotAndIsDeletedFalse(
-                        startOfToday, ProjectStatus.COMPLETED);
-
-        for (ProjectEntity project : overdueProjects) {
-            project.setStatus(ProjectStatus.COMPLETED);
-            applyCompletedDateTime(project);
-            scheduleNextOccurrenceIfNeeded(project);
+    @Override
+    public void notifyOverdue() {
+        List<ProjectEntity> overdue = projectRepository
+                .findAllByScheduledDateTimeBeforeAndStatusNotAndOverdueNotifiedAtIsNullAndIsDeletedFalse(
+                        LocalDate.now().atStartOfDay(), ProjectStatus.COMPLETED);
+        for (ProjectEntity project : overdue) {
+            project.setOverdueNotifiedAt(LocalDateTime.now());
+            notifyAssignment(project, "Bakım gecikti");
         }
     }
 
@@ -225,13 +238,23 @@ public class ProjectServiceImpl implements ProjectService {
             return;
         }
 
-        LocalDateTime nextScheduled = period.nextDateTime(completedProject.getScheduledDateTime());
+        LocalDateTime nextScheduled = period.nextDateTime(completedProject.getScheduledDateTime(),
+                completedProject.getPeriodInterval(), completedProject.getPeriodUnit());
         if (nextScheduled == null) {
             return;
         }
 
         if (completedProject.getPeriodEndDate() != null
                 && nextScheduled.toLocalDate().isAfter(completedProject.getPeriodEndDate())) {
+            return;
+        }
+
+        Long rootId = completedProject.getParentProjectId() != null
+                ? completedProject.getParentProjectId() : completedProject.getId();
+        // Tamamlama geri alınıp tekrarlanırsa sonraki bakım ikinci kez oluşturulmaz
+        if ((completedProject.getNextProjectId() != null
+                && projectRepository.existsByIdAndIsDeletedFalse(completedProject.getNextProjectId()))
+                || projectRepository.existsByParentProjectIdAndScheduledDateTimeAndIsDeletedFalse(rootId, nextScheduled)) {
             return;
         }
 
@@ -243,6 +266,8 @@ public class ProjectServiceImpl implements ProjectService {
         nextProject.setLastCompletedDateTime(completedProject.getCompletedDateTime());
         nextProject.setStatus(ProjectStatus.PLANNED);
         nextProject.setPeriod(period);
+        nextProject.setPeriodInterval(completedProject.getPeriodInterval());
+        nextProject.setPeriodUnit(completedProject.getPeriodUnit());
         nextProject.setPeriodEndDate(completedProject.getPeriodEndDate());
         nextProject.setParentProjectId(
                 completedProject.getParentProjectId() != null
@@ -252,7 +277,35 @@ public class ProjectServiceImpl implements ProjectService {
         nextProject.setProduct(completedProject.getProduct());
 
         ProjectEntity savedNext = projectRepository.save(nextProject);
+        completedProject.setNextProjectId(savedNext.getId());
         notifyAssignment(savedNext, "Periyodik bakım planlandı");
+    }
+
+    /** Yönetici her bakımın, çalışan yalnızca kendisine atanmış açık bakımın durumunu değiştirebilir. */
+    private static void requireCanChangeStatus(ProjectEntity project, boolean completed) {
+        User current = CurrentUser.require();
+        if (current.getRole() == Role.ADMIN) {
+            return;
+        }
+        if (!current.getId().equals(project.getAssignedUser().getId())) {
+            throw new AccessDeniedException("Yalnızca size atanmış bakımların durumunu değiştirebilirsiniz.");
+        }
+        if (completed) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Tamamlanmış bakımın durumunu yalnızca yönetici değiştirebilir.");
+        }
+    }
+
+    private ProjectEntity lockProject(Long id) {
+        return projectRepository.findByIdForUpdate(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Proje bulunamadı. id: " + id));
+    }
+
+    private void requireActive(User user) {
+        if (!user.isEnabled()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    user.getFullName() + " pasif durumda, bakım atanamaz.");
+        }
     }
 
     private ProjectEntity findProject(Long id) {
@@ -304,7 +357,7 @@ public class ProjectServiceImpl implements ProjectService {
 
     private String buildNotificationMessage(ProjectEntity project) {
         String productPart = project.getProduct() != null ? " [" + project.getProduct().getName() + "]" : "";
-        String base = project.getName() + productPart + " - " + project.getScheduledDateTime();
+        String base = project.getName() + productPart + " - " + project.getScheduledDateTime().format(NOTIFICATION_DATE);
         return project.getDescription() == null || project.getDescription().isBlank()
                 ? base
                 : base + " (" + project.getDescription() + ")";
@@ -323,6 +376,12 @@ public class ProjectServiceImpl implements ProjectService {
         }
         if (dto.getScheduledDateTime() == null) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Planlanan tarih (scheduledDateTime) zorunludur.");
+        }
+        if (dto.getPeriod() == ProjectPeriod.CUSTOM
+                && (dto.getPeriodUnit() == null || dto.getPeriodInterval() == null
+                || dto.getPeriodInterval() < 1 || dto.getPeriodInterval() > PERIOD_INTERVAL_MAX)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Özel periyot için birim ve 1-" + PERIOD_INTERVAL_MAX + " arası bir aralık girilmelidir.");
         }
         if (dto.getPeriodEndDate() != null
                 && dto.getPeriodEndDate().isBefore(dto.getScheduledDateTime().toLocalDate())) {

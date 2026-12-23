@@ -4,6 +4,10 @@ import com.peyzaj.peyzajtakipserver.entity.ProjectEntity;
 import com.peyzaj.peyzajtakipserver.enums.ProjectStatus;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+import jakarta.persistence.LockModeType;
 import org.springframework.stereotype.Repository;
 
 import java.time.LocalDateTime;
@@ -37,8 +41,19 @@ public interface ProjectRepository extends JpaRepository<ProjectEntity, Long> {
             LocalDateTime dateTime, ProjectStatus status);
 
     @EntityGraph(attributePaths = {"assignedUser", "product"})
-    List<ProjectEntity> findAllByScheduledDateTimeBeforeAndStatusNotAndIsDeletedFalse(
+    List<ProjectEntity> findAllByScheduledDateTimeBeforeAndStatusNotAndOverdueNotifiedAtIsNullAndIsDeletedFalse(
             LocalDateTime dateTime, ProjectStatus status);
+
+    /** Durum değişikliklerini sıraya koyar; eşzamanlı iki "tamamla" iki sonraki bakım oluşturmaz. */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select p from ProjectEntity p where p.id = :id and p.isDeleted = false")
+    Optional<ProjectEntity> findByIdForUpdate(@Param("id") Long id);
+
+    boolean existsByIdAndIsDeletedFalse(Long id);
+
+    boolean existsByParentProjectIdAndScheduledDateTimeAndIsDeletedFalse(Long parentId, LocalDateTime scheduled);
+
+    long countByAssignedUser_IdAndStatusNotAndIsDeletedFalse(Long userId, ProjectStatus status);
 
     long countByScheduledDateTimeBetweenAndStatusNotAndIsDeletedFalse(
             LocalDateTime start, LocalDateTime end, ProjectStatus status);

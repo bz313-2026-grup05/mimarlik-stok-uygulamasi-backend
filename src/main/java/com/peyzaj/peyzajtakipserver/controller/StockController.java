@@ -103,7 +103,7 @@ public class StockController {
         return ResponseEntity.noContent().build();
     }
 
-    /** "+" / "-" butonları (Admin ve Çalışan). Gövde: {"amount": 1} veya {"amount": -1} */
+    /** "+" / "-" (Admin ve Çalışan). Gövde: {"amount": 1} veya {"amount": -1} */
     @PatchMapping("/{id}/quantity")
     public ResponseEntity<StockResponseDto> changeQuantity(@PathVariable @Positive Long id,
                                                            @Valid @RequestBody StockQuantityChangeDto request) {

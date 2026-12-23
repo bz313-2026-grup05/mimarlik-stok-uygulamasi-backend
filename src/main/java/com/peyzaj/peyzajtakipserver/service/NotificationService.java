@@ -12,4 +12,11 @@ public interface NotificationService {
     long countUnreadByUserId(Long userId);
     NotificationDto markAsRead(Long id);
     void delete(Long id);
+
+
+    /** Görev/bakım ataması gibi genel bildirimler; kritik stok bildirimleri hariç. */
+    List<NotificationDto> getGeneralByUserId(Long userId, Integer limit);
+
+    /** Kullanıcının kendi bildirimlerini tipinden bağımsız okundu yapar; başkasına ait id'ler yok sayılır. */
+    void markOwnedAsRead(List<Long> ids, Long userId);
 }

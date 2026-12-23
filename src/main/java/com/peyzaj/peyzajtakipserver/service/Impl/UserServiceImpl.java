@@ -5,7 +5,10 @@ import com.peyzaj.peyzajtakipserver.Dtos.UserRequestDto;
 import com.peyzaj.peyzajtakipserver.Dtos.UserSummaryDto;
 import com.peyzaj.peyzajtakipserver.converter.UserConverter;
 import com.peyzaj.peyzajtakipserver.entity.User;
+import com.peyzaj.peyzajtakipserver.Security.PasswordPolicy;
+import com.peyzaj.peyzajtakipserver.enums.ProjectStatus;
 import com.peyzaj.peyzajtakipserver.enums.Role;
+import com.peyzaj.peyzajtakipserver.repository.ProjectRepository;
 import com.peyzaj.peyzajtakipserver.repository.UserRepository;
 import com.peyzaj.peyzajtakipserver.service.UserService;
 import com.peyzaj.peyzajtakipserver.util.CurrentUser;
@@ -18,15 +21,20 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
+import java.util.regex.Pattern;
 
 @Service
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
 public class UserServiceImpl implements UserService {
 
+    private static final Pattern EMAIL = Pattern.compile(
+            "^[A-Za-z0-9!#$%&'*+/=?^_`{|}~-]+(\\.[A-Za-z0-9!#$%&'*+/=?^_`{|}~-]+)*+@([A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?\\.)++[A-Za-z]{2,}$");
+
     private final UserRepository userRepository;
     private final UserConverter userConverter;
     private final PasswordEncoder passwordEncoder;
+    private final ProjectRepository projectRepository;
 
     @Override
     @Transactional
@@ -70,6 +78,9 @@ public class UserServiceImpl implements UserService {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Bu e-posta adresi başka bir kullanıcı tarafından kullanılıyor.");
         }
 
+        if (isCurrentUser(user) && request.getRole() != user.getRole()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Kendi rolünüzü değiştiremezsiniz.");
+        }
         userConverter.updateEntity(user, request);
         if (request.getPassword() != null && !request.getPassword().isBlank()) {
             user.setPassword(passwordEncoder.encode(request.getPassword()));
@@ -80,9 +91,7 @@ public class UserServiceImpl implements UserService {
     @Override
     @Transactional
     public void updatePassword(Long id, String password) {
-        if (password == null || password.isBlank() || password.length() < 4) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Parola en az 4 karakter olmalıdır.");
-        }
+        PasswordPolicy.require(password);
         User user = findUser(id);
         user.setPassword(passwordEncoder.encode(password));
         userRepository.save(user);
@@ -92,7 +101,7 @@ public class UserServiceImpl implements UserService {
     @Transactional
     public void delete(Long id) {
         User user = findUser(id);
-        if (CurrentUser.id().filter(currentId -> currentId.equals(user.getId())).isPresent()) {
+        if (isCurrentUser(user)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Kendi hesabınızı silemezsiniz.");
         }
         try {
@@ -101,9 +110,32 @@ public class UserServiceImpl implements UserService {
         } catch (DataIntegrityViolationException e) {
             throw new ResponseStatusException(
                     HttpStatus.CONFLICT,
-                    "Bu çalışana atanmış bakım kayıtları bulunduğu için silinemez."
+                    "Bu çalışanın bakım kayıtları olduğu için silinemez. Bunun yerine pasife alabilirsiniz."
             );
         }
+    }
+
+    @Override
+    @Transactional
+    public UserDto setActive(Long id, boolean active) {
+        User user = findUser(id);
+        if (!active) {
+            if (isCurrentUser(user)) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Kendi hesabınızı pasife alamazsınız.");
+            }
+            long open = projectRepository.countByAssignedUser_IdAndStatusNotAndIsDeletedFalse(
+                    id, ProjectStatus.COMPLETED);
+            if (open > 0) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT,
+                        "Bu çalışanın " + open + " açık bakımı var. Önce başka birine atayın.");
+            }
+        }
+        user.setIsActive(active);
+        return userConverter.toDto(user);
+    }
+
+    private static boolean isCurrentUser(User user) {
+        return CurrentUser.id().filter(user.getId()::equals).isPresent();
     }
 
     private User findUser(Long id) {
@@ -124,11 +156,18 @@ public class UserServiceImpl implements UserService {
         if (request.getEmail() == null || request.getEmail().isBlank()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "E-posta zorunludur.");
         }
+        String email = request.getEmail().trim();
+        if (email.length() > 254 || !EMAIL.matcher(email).matches()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Geçerli bir e-posta adresi girin.");
+        }
         if (request.getRole() == null) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Kullanıcı rolü zorunludur.");
         }
         if (passwordRequired && (request.getPassword() == null || request.getPassword().isBlank())) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Parola zorunludur.");
+        }
+        if (request.getPassword() != null && !request.getPassword().isBlank()) {
+            PasswordPolicy.require(request.getPassword());
         }
     }
 }

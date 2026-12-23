@@ -28,7 +28,7 @@ public class NotificationEntity extends BaseEntity {
     @Column(name = "title", nullable = false, length = 150)
     private String title;
 
-    @Column(name = "message", nullable = false, length = 1000)
+    @Column(name = "message", nullable = false, length = 4000)
     private String message;
 
     @Enumerated(EnumType.STRING)

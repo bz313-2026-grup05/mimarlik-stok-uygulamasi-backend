@@ -2,7 +2,6 @@ package com.peyzaj.peyzajtakipserver.service.Impl;
 
 import com.peyzaj.peyzajtakipserver.Dtos.AuthResponseDto;
 import com.peyzaj.peyzajtakipserver.Dtos.LoginRequestDto;
-import com.peyzaj.peyzajtakipserver.Dtos.RegisterRequestDto;
 import com.peyzaj.peyzajtakipserver.Security.JwtService;
 import com.peyzaj.peyzajtakipserver.converter.UserConverter;
 import com.peyzaj.peyzajtakipserver.entity.User;
@@ -11,6 +10,7 @@ import com.peyzaj.peyzajtakipserver.service.AuthService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.security.authentication.DisabledException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.core.Authentication;
@@ -37,6 +37,8 @@ public class AuthServiceImpl implements AuthService {
             );
         } catch (BadCredentialsException e) {
             throw new BadRequestException("Kullanıcı adı veya şifre hatalı.");
+        } catch (DisabledException e) {
+            throw new BadRequestException("Hesabınız pasif durumda. Yöneticinize başvurun.");
         }
 
         User user = (User) authentication.getPrincipal();
@@ -54,9 +56,4 @@ public class AuthServiceImpl implements AuthService {
                 .build();
     }
 
-    @Override
-    public AuthResponseDto register(RegisterRequestDto registerRequestDto) {
-        // Giriş ekranı kapsamı dışında; dokunulmadı.
-        return null;
-    }
 }
