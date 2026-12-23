@@ -24,4 +24,5 @@ public class NotificationDto {
     private LocalDateTime readDateTime;
     private Long productId;
     private Long projectId;
+    private LocalDateTime insertDateTime;
 }

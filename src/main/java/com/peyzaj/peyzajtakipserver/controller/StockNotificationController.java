@@ -14,6 +14,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
 import java.util.Map;
+import java.util.stream.IntStream;
 
 /**
  * Oturum açmış kullanıcının kritik stok bildirimleri. Bildirimler stok işlemleri (ekleme, güncelleme, +/-)
@@ -36,8 +37,13 @@ public class StockNotificationController {
             @RequestParam(required = false) Boolean unreadOnly,
             @RequestParam(required = false) @Positive Long categoryId,
             @RequestParam(required = false) String name,
-            @RequestParam(required = false, defaultValue = "desc") String sort) {
-        return ResponseEntity.ok(notificationService.list(unreadOnly, categoryId, name, sort));
+            @RequestParam(required = false, defaultValue = "desc") String sort,
+            @RequestParam(required = false) @Positive Integer limit) {
+        List<StockNotificationResponseDto> all = notificationService.list(unreadOnly, categoryId, name, sort);
+        // limit: listenin ilk N kaydı ve tüm okunmamışlar
+        return ResponseEntity.ok(limit == null ? all : IntStream.range(0, all.size())
+                .filter(i -> i < limit || !Boolean.TRUE.equals(all.get(i).getIsRead()))
+                .mapToObj(all::get).toList());
     }
 
     /** Okunmamış bildirim sayısı (ekrandaki "Bildirim (2)" rozeti). */

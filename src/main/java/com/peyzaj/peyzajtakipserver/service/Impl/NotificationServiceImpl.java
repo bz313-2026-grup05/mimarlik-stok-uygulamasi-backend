@@ -3,16 +3,22 @@ package com.peyzaj.peyzajtakipserver.service.Impl;
 import com.peyzaj.peyzajtakipserver.Dtos.NotificationDto;
 import com.peyzaj.peyzajtakipserver.converter.NotificationConverter;
 import com.peyzaj.peyzajtakipserver.entity.NotificationEntity;
+import com.peyzaj.peyzajtakipserver.enums.NotificationType;
 import com.peyzaj.peyzajtakipserver.repository.NotificationRepository;
 import com.peyzaj.peyzajtakipserver.service.NotificationService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.data.domain.Limit;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDateTime;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 @Service
 @RequiredArgsConstructor
@@ -20,10 +26,13 @@ import java.util.List;
 public class NotificationServiceImpl implements NotificationService {
 
     private static final int TITLE_MAX_LENGTH = 150;
-    private static final int MESSAGE_MAX_LENGTH = 1000;
+    private static final int MESSAGE_MAX_LENGTH = 4000;
 
     private final NotificationRepository notificationRepository;
     private final NotificationConverter notificationConverter;
+
+    @Value("${app.notification-retention-days}")
+    private int retentionDays;
 
     @Override
     @Transactional
@@ -73,6 +82,42 @@ public class NotificationServiceImpl implements NotificationService {
     @Transactional
     public void delete(Long id) {
         findNotification(id).setIsDeleted(true);
+    }
+
+    @Override
+    public List<NotificationDto> getGeneralByUserId(Long userId, Integer limit) {
+        requireUserId(userId);
+        List<NotificationEntity> latest = notificationRepository
+                .findAllByUserIdAndTypeNotAndIsDeletedFalseOrderByInsertDateTimeDesc(
+                        userId, NotificationType.STOCK_LOW, limit == null ? Limit.unlimited() : Limit.of(limit));
+        if (limit == null) {
+            return notificationConverter.toDtoList(latest);
+        }
+        // Sınır uygulansa da okunmamışların tamamı döner
+        Map<Long, NotificationEntity> result = new LinkedHashMap<>();
+        latest.forEach(n -> result.put(n.getId(), n));
+        notificationRepository.findAllByUserIdAndTypeNotAndIsReadFalseAndIsDeletedFalseOrderByInsertDateTimeDesc(
+                userId, NotificationType.STOCK_LOW).forEach(n -> result.putIfAbsent(n.getId(), n));
+        return notificationConverter.toDtoList(List.copyOf(result.values()));
+    }
+
+    @Scheduled(initialDelay = 120_000, fixedDelay = 86_400_000)
+    @Transactional
+    public void deleteOldNotifications() {
+        notificationRepository.deleteReadBefore(LocalDateTime.now().minusDays(retentionDays));
+    }
+
+    @Override
+    @Transactional
+    public void markOwnedAsRead(List<Long> ids, Long userId) {
+        requireUserId(userId);
+        notificationRepository.findAllByIdInAndUserIdAndIsDeletedFalse(ids, userId)
+                .stream()
+                .filter(n -> !Boolean.TRUE.equals(n.getIsRead()))
+                .forEach(n -> {
+                    n.setIsRead(true);
+                    n.setReadDateTime(LocalDateTime.now());
+                });
     }
 
     // ---------- yardımcı metotlar ----------

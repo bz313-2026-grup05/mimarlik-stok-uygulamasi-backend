@@ -9,6 +9,7 @@ import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import java.math.BigDecimal;
+import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -65,6 +66,27 @@ public interface StockMovementRepository extends JpaRepository<StockMovementEnti
     @Query("select m from StockMovementEntity m where m.isDeleted = false and m.product.id = :id " +
             "order by m.movementDate desc, m.id desc")
     List<StockMovementEntity> findByProductTypeId(@Param("id") Long productTypeId);
+
+    /** Kullanıcı ve ürün bazında eklenen/çıkarılan miktarlar. ADJUSTMENT eksi de olabilir. */
+    @Query("""
+            select m.insertUserId as userId, m.product.name as productName,
+                   sum(case when m.movementType <> :outType and m.quantity > 0 then m.quantity else 0 end) as added,
+                   sum(case when m.movementType = :outType then m.quantity
+                            when m.quantity < 0 then -m.quantity else 0 end) as removed
+            from StockMovementEntity m
+            where m.isDeleted = false and m.insertDateTime >= :start and m.insertDateTime < :end
+            group by m.insertUserId, m.product.id, m.product.name
+            order by m.insertUserId, m.product.name
+            """)
+    List<UserProductTotal> sumByUserAndProduct(@Param("start") LocalDateTime start, @Param("end") LocalDateTime end,
+                                               @Param("outType") StockMovementType outType);
+
+    interface UserProductTotal {
+        Long getUserId();
+        String getProductName();
+        BigDecimal getAdded();
+        BigDecimal getRemoved();
+    }
 
     interface StockQuantityView {
         Long getProductTypeId();

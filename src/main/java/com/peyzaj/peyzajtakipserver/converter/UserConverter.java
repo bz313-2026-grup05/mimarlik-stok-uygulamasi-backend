@@ -17,6 +17,7 @@ public class UserConverter {
                 .fullName(user.getFullName())
                 .email(user.getEmail())
                 .role(user.getRole())
+                .isActive(user.isEnabled())
                 .build();
     }
 

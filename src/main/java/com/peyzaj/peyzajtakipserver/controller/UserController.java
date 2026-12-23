@@ -11,6 +11,8 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PatchMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -65,6 +67,12 @@ public class UserController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void updatePassword(@PathVariable Long id, @Valid @RequestBody UserPasswordUpdateDto request) {
         userService.updatePassword(id, request.getPassword());
+    }
+
+    /** Çalışanı pasife alma / yeniden etkinleştirme. PATCH /api/users/{id}/active?active=false */
+    @PatchMapping("/{id}/active")
+    public UserDto setActive(@PathVariable Long id, @RequestParam boolean active) {
+        return userService.setActive(id, active);
     }
 
     @DeleteMapping("/{id}")

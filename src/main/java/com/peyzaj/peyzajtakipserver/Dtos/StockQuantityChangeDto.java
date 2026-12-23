@@ -29,4 +29,7 @@ public class StockQuantityChangeDto {
 
     @Size(max = 1000, message = "Açıklama en fazla 1000 karakter olabilir.")
     private String description;
+
+    /** Kullanıcının ekranda gördüğü miktar (opsiyonel). Sunucudaki miktar farklıysa işlem 409 ile reddedilir. */
+    private BigDecimal expectedQuantity;
 }

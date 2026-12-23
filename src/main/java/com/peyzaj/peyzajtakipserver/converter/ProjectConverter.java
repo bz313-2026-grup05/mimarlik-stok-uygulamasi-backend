@@ -27,6 +27,8 @@ public class ProjectConverter {
                 .lastCompletedDateTime(project.getLastCompletedDateTime())
                 .status(project.getStatus())
                 .period(project.getPeriod())
+                .periodInterval(project.getPeriodInterval())
+                .periodUnit(project.getPeriodUnit())
                 .periodEndDate(project.getPeriodEndDate())
                 .parentProjectId(project.getParentProjectId())
                 .assignedUserId(assignedUser == null ? null : assignedUser.getId())
@@ -58,6 +60,9 @@ public class ProjectConverter {
         }
         project.setStatus(dto.getStatus() == null ? ProjectStatus.PLANNED : dto.getStatus());
         project.setPeriod(dto.getPeriod() == null ? ProjectPeriod.NONE : dto.getPeriod());
+        boolean custom = dto.getPeriod() == ProjectPeriod.CUSTOM;
+        project.setPeriodInterval(custom ? dto.getPeriodInterval() : null);
+        project.setPeriodUnit(custom ? dto.getPeriodUnit() : null);
         project.setPeriodEndDate(dto.getPeriodEndDate());
         project.setAssignedUser(assignedUser);
         project.setProduct(product);

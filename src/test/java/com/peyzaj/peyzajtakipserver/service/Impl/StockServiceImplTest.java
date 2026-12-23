@@ -454,7 +454,7 @@ class StockServiceImplTest {
     }
 
     private static StockQuantityChangeDto change(String amount) {
-        return new StockQuantityChangeDto(new BigDecimal(amount), null, null);
+        return new StockQuantityChangeDto(new BigDecimal(amount), null, null, null);
     }
 
     private static StockMovementRepository.StockQuantityView view(Long id, BigDecimal qty) {

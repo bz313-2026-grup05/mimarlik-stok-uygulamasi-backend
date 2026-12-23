@@ -21,6 +21,7 @@ public class NotificationConverter {
                 .readDateTime(entity.getReadDateTime())
                 .productId(entity.getProductId())
                 .projectId(entity.getProjectId())
+                .insertDateTime(entity.getInsertDateTime())
                 .build();
     }
 

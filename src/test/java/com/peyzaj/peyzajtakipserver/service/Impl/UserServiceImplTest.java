@@ -3,6 +3,7 @@ package com.peyzaj.peyzajtakipserver.service.Impl;
 import com.peyzaj.peyzajtakipserver.converter.UserConverter;
 import com.peyzaj.peyzajtakipserver.entity.User;
 import com.peyzaj.peyzajtakipserver.enums.Role;
+import com.peyzaj.peyzajtakipserver.repository.ProjectRepository;
 import com.peyzaj.peyzajtakipserver.repository.UserRepository;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -31,11 +32,14 @@ class UserServiceImplTest {
     @Mock
     private PasswordEncoder passwordEncoder;
 
+    @Mock
+    private ProjectRepository projectRepository;
+
     private UserServiceImpl service;
 
     @BeforeEach
     void setUp() {
-        service = new UserServiceImpl(userRepository, new UserConverter(), passwordEncoder);
+        service = new UserServiceImpl(userRepository, new UserConverter(), passwordEncoder, projectRepository);
     }
 
     @AfterEach

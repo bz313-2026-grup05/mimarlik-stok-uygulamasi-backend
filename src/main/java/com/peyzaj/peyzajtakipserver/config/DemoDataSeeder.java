@@ -1,31 +1,22 @@
 package com.peyzaj.peyzajtakipserver.config;
 
-import com.peyzaj.peyzajtakipserver.entity.ProductCategoryEntity;
 import com.peyzaj.peyzajtakipserver.entity.User;
 import com.peyzaj.peyzajtakipserver.enums.Role;
-import com.peyzaj.peyzajtakipserver.repository.CategoryTypeRepository;
 import com.peyzaj.peyzajtakipserver.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.boot.CommandLineRunner;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 
-import java.util.List;
 
-/** Uygulama ayağa kalktığında demo kullanıcıları ve temel ürün kategorilerini yoksa oluşturur. */
+/** Yalnızca geliştirme (SEED_DEMO_DATA=true): şifreleri herkesçe bilinen demo kullanıcıları yoksa oluşturur. */
 @Component
+@ConditionalOnProperty("app.seed-demo-data")
 @RequiredArgsConstructor
 public class DemoDataSeeder implements CommandLineRunner {
 
-    private static final List<String> DEFAULT_CATEGORIES = List.of(
-            "Ağaçlar",
-            "Çalılar",
-            "Döşeme Taşları",
-            "Sulama"
-    );
-
     private final UserRepository userRepository;
-    private final CategoryTypeRepository categoryTypeRepository;
     private final PasswordEncoder passwordEncoder;
 
     @Override
@@ -34,14 +25,6 @@ public class DemoDataSeeder implements CommandLineRunner {
         createUserIfMissing("Ali", "calisan@makpeyzaj.com", "1234", Role.STAFF);
         createUserIfMissing("Zeynep", "zeynep@makpeyzaj.com", "1234", Role.STAFF);
 
-        if (categoryTypeRepository.findAllNotDeleted().isEmpty()) {
-            for (String categoryName : DEFAULT_CATEGORIES) {
-                ProductCategoryEntity category = new ProductCategoryEntity();
-                category.setName(categoryName);
-                category.setIsActive(true);
-                categoryTypeRepository.save(category);
-            }
-        }
     }
 
     private void createUserIfMissing(String fullName, String email, String rawPassword, Role role) {

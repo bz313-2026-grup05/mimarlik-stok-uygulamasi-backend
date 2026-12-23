@@ -11,6 +11,6 @@ import lombok.Setter;
 public class UserPasswordUpdateDto {
 
     @NotBlank(message = "Yeni şifre zorunludur.")
-    @Size(min = 4, max = 64, message = "Şifre 4 ile 64 karakter arasında olmalıdır.")
+    @Size(min = 8, max = 64, message = "Şifre 8 ile 64 karakter arasında olmalıdır.")
     private String password;
 }

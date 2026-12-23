@@ -1,5 +1,6 @@
 package com.peyzaj.peyzajtakipserver.Dtos;
 
+import com.peyzaj.peyzajtakipserver.enums.PeriodUnit;
 import com.peyzaj.peyzajtakipserver.enums.ProjectPeriod;
 import com.peyzaj.peyzajtakipserver.enums.ProjectStatus;
 import lombok.AllArgsConstructor;
@@ -26,6 +27,8 @@ public class ProjectDto {
     private LocalDateTime lastCompletedDateTime;
     private ProjectStatus status;
     private ProjectPeriod period;
+    private Integer periodInterval;
+    private PeriodUnit periodUnit;
     private LocalDate periodEndDate;
     private Long parentProjectId;
     private Long assignedUserId;
