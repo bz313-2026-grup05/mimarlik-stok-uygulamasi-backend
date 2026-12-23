@@ -29,7 +29,7 @@ import java.util.regex.Pattern;
 public class UserServiceImpl implements UserService {
 
     private static final Pattern EMAIL = Pattern.compile(
-            "^[A-Za-z0-9!#$%&'*+/=?^_`{|}~-]+(\\.[A-Za-z0-9!#$%&'*+/=?^_`{|}~-]+)*@([A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?\\.)+[A-Za-z]{2,}$");
+            "^[A-Za-z0-9!#$%&'*+/=?^_`{|}~-]+(\\.[A-Za-z0-9!#$%&'*+/=?^_`{|}~-]+)*+@([A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?\\.)++[A-Za-z]{2,}$");
 
     private final UserRepository userRepository;
     private final UserConverter userConverter;

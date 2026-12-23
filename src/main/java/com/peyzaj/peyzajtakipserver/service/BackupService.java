@@ -17,9 +17,9 @@ import java.util.Map;
 @Service
 public class BackupService {
 
-    /** public şemasında, eklentilere (extension) ait olmayan nesneler. */
+    /** Eklentilere (extension) ait olmayan tablo, dizin ve sayaçlar (pg_class c). */
     private static final String NOT_EXTENSION =
-            " and not exists (select 1 from pg_depend e where e.objid = %s and e.deptype = 'e')";
+            " and not exists (select 1 from pg_depend e where e.objid = c.oid and e.deptype = 'e')";
 
     private final JdbcTemplate jdbc;
 
@@ -48,13 +48,13 @@ public class BackupService {
                 select c.oid::bigint as oid, quote_ident(c.relname) as name
                 from pg_class c
                 where c.relnamespace = 'public'::regnamespace and c.relkind = 'r'
-                """ + NOT_EXTENSION.formatted("c.oid") + " order by c.relname");
+                """ + NOT_EXTENSION + " order by c.relname");
         for (Map<String, Object> table : tables) {
             appendTable(sql, (Long) table.get("oid"), (String) table.get("name"));
         }
         // Yabancı anahtarlar kayıtlardan sonra eklenir, böylece tablo sırası önemli olmaz.
-        appendConstraints(sql, "('p', 'u', 'c', 'x')");
-        appendConstraints(sql, "('f')");
+        appendConstraints(sql, false);
+        appendConstraints(sql, true);
         appendIndexes(sql);
         appendSequenceValues(sql);
 
@@ -67,18 +67,18 @@ public class BackupService {
                 select c.relname::text from pg_class c
                 where c.relnamespace = 'public'::regnamespace
                   and (c.relkind in ('v', 'm', 'p', 'f') or c.relispartition or c.relrowsecurity)
-                """ + NOT_EXTENSION.formatted("c.oid") + """
+                """ + NOT_EXTENSION + """
                  union all
                 select t.tgname::text from pg_trigger t join pg_class c on c.oid = t.tgrelid
                 where c.relnamespace = 'public'::regnamespace and not t.tgisinternal
                 union all
                 select p.proname::text from pg_proc p where p.pronamespace = 'public'::regnamespace
-                """ + NOT_EXTENSION.formatted("p.oid") + """
-                 union all
+                  and not exists (select 1 from pg_depend e where e.objid = p.oid and e.deptype = 'e')
+                union all
                 select t.typname::text from pg_type t
                 where t.typnamespace = 'public'::regnamespace and t.typtype in ('e', 'd', 'r')
-                """ + NOT_EXTENSION.formatted("t.oid") + """
-                 union all
+                  and not exists (select 1 from pg_depend e where e.objid = t.oid and e.deptype = 'e')
+                union all
                 select a.attname::text from pg_attribute a join pg_class c on c.oid = a.attrelid
                 where c.relnamespace = 'public'::regnamespace and a.attgenerated <> '' and not a.attisdropped
                 """, String.class);
@@ -102,6 +102,11 @@ public class BackupService {
         });
     }
 
+    /**
+     * Tablo ve sütun adı parametre olarak verilemez. Adlar kullanıcıdan değil katalogdan gelir ve
+     * quote_ident ile tırnaklanır; bu yüzden SQL enjeksiyonu mümkün değildir.
+     */
+    @SuppressWarnings("java:S2077")
     private void appendTable(StringBuilder sql, Long oid, String table) {
         List<Map<String, Object>> columns = jdbc.queryForList("""
                 select quote_ident(a.attname) as name,
@@ -139,16 +144,17 @@ public class BackupService {
         });
     }
 
-    private void appendConstraints(StringBuilder sql, String types) {
+    private void appendConstraints(StringBuilder sql, boolean foreignKeys) {
         sql.append('\n');
         jdbc.query("""
                 select 'ALTER TABLE ' || quote_ident(c.relname) || ' ADD CONSTRAINT ' || quote_ident(k.conname)
                        || ' ' || pg_get_constraintdef(k.oid) || ';'
                 from pg_constraint k join pg_class c on c.oid = k.conrelid
-                where c.relnamespace = 'public'::regnamespace and c.relkind = 'r' and k.contype in\s""" + types
-                + NOT_EXTENSION.formatted("c.oid") + " order by c.relname, k.conname", rs -> {
+                where c.relnamespace = 'public'::regnamespace and c.relkind = 'r'
+                  and k.contype in ('p', 'u', 'c', 'x', 'f') and (k.contype = 'f') = ?
+                """ + NOT_EXTENSION + " order by c.relname, k.conname", rs -> {
             sql.append(rs.getString(1)).append('\n');
-        });
+        }, foreignKeys);
     }
 
     private void appendIndexes(StringBuilder sql) {
@@ -159,20 +165,21 @@ public class BackupService {
                 where c.relnamespace = 'public'::regnamespace and c.relkind = 'r'
                   and not exists (select 1 from pg_constraint k where k.conindid = i.indexrelid
                                   and k.contype in ('p', 'u', 'x'))
-                """ + NOT_EXTENSION.formatted("c.oid") + " order by 1", rs -> {
+                """ + NOT_EXTENSION + " order by 1", rs -> {
             sql.append(rs.getString(1)).append('\n');
         });
     }
 
     private void appendSequenceValues(StringBuilder sql) {
         sql.append('\n');
-        List<String> sequences = jdbc.queryForList("""
-                select quote_ident(c.relname) from pg_class c
-                where c.relnamespace = 'public'::regnamespace and c.relkind = 'S'
-                """ + NOT_EXTENSION.formatted("c.oid") + " order by 1", String.class);
-        for (String sequence : sequences) {
-            sql.append(jdbc.queryForObject("select 'SELECT setval(' || quote_literal(?) || ', ' || last_value || ', '"
-                    + " || is_called || ');' from " + sequence, String.class, sequence)).append('\n');
-        }
+        // last_value, sayaç hiç kullanılmadıysa null'dır
+        jdbc.query("""
+                select 'SELECT setval(' || quote_literal(quote_ident(c.relname)) || ', '
+                       || coalesce(s.last_value, s.start_value) || ', ' || (s.last_value is not null) || ');'
+                from pg_sequences s join pg_class c on c.relname = s.sequencename
+                where s.schemaname = 'public' and c.relnamespace = 'public'::regnamespace and c.relkind = 'S'
+                """ + NOT_EXTENSION + " order by c.relname", rs -> {
+            sql.append(rs.getString(1)).append('\n');
+        });
     }
 }

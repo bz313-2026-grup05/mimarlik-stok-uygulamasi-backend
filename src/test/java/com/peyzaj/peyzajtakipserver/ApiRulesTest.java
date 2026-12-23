@@ -175,6 +175,8 @@ class ApiRulesTest extends IntegrationTest {
     void gecersizEpostaVeZayifSifreReddedilir() throws Exception {
         assertThat(user("abc", "sifre1234").status()).isEqualTo(400);
         assertThat(user("a@b", "sifre1234").status()).isEqualTo(400);
+        assertThat(user("a..b@test.com", "sifre1234").status()).isEqualTo(400);
+        assertThat(user("ali.veli+" + UUID.randomUUID() + "@alt-alan.test.com", "sifre1234").status()).isEqualTo(201);
         assertThat(user("yeni@test.com", "1").status()).isEqualTo(400);
         assertThat(user("yeni@test.com", "rakamsizsifre").status()).isEqualTo(400);
         assertThat(call("PUT", "/api/users/" + ali + "/password", admin, Map.of("password", "rakamsizsifre")).status()).isEqualTo(400);
