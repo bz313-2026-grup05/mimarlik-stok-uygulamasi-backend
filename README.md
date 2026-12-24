@@ -38,3 +38,7 @@ psql -v ON_ERROR_STOP=1 -d peyzaj_takip -f makpeyzaj-yedek-....sql
 ```
 Yükleme tek işlemde yapılır; hata olursa hiçbir şey yazılmaz. Ardından backend'i yeni `DB_URL` ile başlatın.
 Dosya kişisel bilgileri ve şifre özetlerini içerir; güvenli yerde saklayın, git'e eklemeyin.
+
+## Lisans
+
+Kaynak kod [MIT lisansı](LICENSE) ile sunulur. MAK Peyzaj adı ve logosu, müşteri verileri ve `Doc` klasöründeki belgeler bu lisansın kapsamı dışındadır.
